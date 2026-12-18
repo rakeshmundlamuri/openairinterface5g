@@ -1282,6 +1282,29 @@ void post_process_dlsch(gNB_MAC_INST *nr_mac,
   NR_sched_pucch_t *pucch = sched_pdsch->pucch_allocation >= 0 ? &sched_ctrl->sched_pucch[sched_pdsch->pucch_allocation] : NULL;
   UE->mac_stats.dl.rounds[harq->round]++;
   int tpc = nr_mac_get_tpc(&sched_ctrl->pucch_pc);
+  if (frame % 64 == 0 || harq->round > 0) {
+    const struct CRI_RI_LI_PMI_CQI *csi = &sched_ctrl->CSI_report.cri_ri_li_pmi_cqi_report;
+    LOG_I(NR_MAC,
+          "[MADBG] %4d.%2d PDSCH RNTI %04x RBs %d+%d sym %d+%d MCS %d Qm %d layers %d TBS %u HARQ %d round %d CSI RI %d PMI %d/%d "
+          "CQI %d\n",
+          frame,
+          slot,
+          rnti,
+          sched_pdsch->rbStart,
+          sched_pdsch->rbSize,
+          tda_info->startSymbolIndex,
+          tda_info->nrOfSymbols,
+          sched_pdsch->mcs,
+          sched_pdsch->Qm,
+          nrOfLayers,
+          TBS,
+          current_harq_pid,
+          harq->round,
+          csi->ri + 1,
+          csi->pmi_x1,
+          csi->pmi_x2,
+          csi->wb_cqi_1tb);
+  }
   LOG_D(NR_MAC,
         "%4d.%2d [DLSCH/PDSCH/PUCCH] RNTI %04x DCI L %d start %3d RBs %3d startSymbol %2d nb_symbol %2d dmrspos %x MCS %2d "
         "nrOfLayers %d TBS %4d HARQ PID %2d round %d RV %d NDI %d dl_data_to_ULACK %d (%d.%d) PUCCH allocation %d TPC %d\n",

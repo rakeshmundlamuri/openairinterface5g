@@ -831,6 +831,8 @@ int nr_rx_pusch_group_tp(PHY_VARS_gNB *gNB,
 {
   // This is a reference pdu since all the UEs in the group have same resource related parameters.
   const nfapi_nr_pusch_pdu_t *rel15_ul_ref = rel15_ul_group[0];
+  struct timespec madbg_t0;
+  clock_gettime(CLOCK_MONOTONIC, &madbg_t0);
   NR_DL_FRAME_PARMS *frame_parms = &gNB->frame_parms;
   const nfapi_nr_spatial_stream_index_t *p = &rel15_ul_ref->param_v4;
   uint16_t ant_port_start = get_first_ant_idx(gNB->enable_analog_das,
@@ -1181,6 +1183,34 @@ int nr_rx_pusch_group_tp(PHY_VARS_gNB *gNB,
   else if (log2_maxh > 14)
     log2_maxh = 14;
 
+  if (frame % 64 == 0) {
+    char lvl[256] = "";
+    int len = 0;
+    for (int nl = 0; nl < total_layers; nl++)
+      for (int aarx = 0; aarx < num_sp_streams && len < sizeof(lvl) - 24; aarx++)
+        len += snprintf(lvl + len, sizeof(lvl) - len, " l%d/a%d:%d", nl, aarx, avg[nl][aarx]);
+    LOG_I(PHY,
+          "[MADBG] %4d.%2d PUSCH RX RNTI %04x UEs %d RBs %d+%d sym %d+%d MCS %d Qm %d layers %d ant %d rx %d nvar %u avgs %d "
+          "log2_maxh %d ch_level%s\n",
+          frame,
+          slot,
+          rel15_ul_ref->rnti,
+          group_size,
+          rel15_ul_ref->rb_start,
+          rel15_ul_ref->rb_size,
+          rel15_ul_ref->start_symbol_index,
+          rel15_ul_ref->nr_of_symbols,
+          rel15_ul_ref->mcs_index,
+          rel15_ul_ref->qam_mod_order,
+          total_layers,
+          num_sp_streams,
+          gNB->pusch_mimo_rx,
+          nvar,
+          avgs,
+          log2_maxh,
+          lvl);
+  }
+
   nr_uci_mapping_t map_uci[group_size];
   for (int u = 0; u < group_size; u++) {
     pusch_vars_group[u]->uci_info = get_uci_on_pusch_info(rel15_ul_group[u], &ptrs_info, G[u]);
@@ -1348,5 +1378,35 @@ int nr_rx_pusch_group_tp(PHY_VARS_gNB *gNB,
   }
   uint32_t total_llrs = map_uci[0].ulsch_total;
   gNBscopeCopyWithMetadata(gNB, gNBPuschLlr, pusch_vars_group[0]->ulsch_llrs, sizeof(int16_t), 1, total_llrs, 0, &mt);
+  struct timespec madbg_t1;
+  clock_gettime(CLOCK_MONOTONIC, &madbg_t1);
+  const long madbg_us = (madbg_t1.tv_sec - madbg_t0.tv_sec) * 1000000L + (madbg_t1.tv_nsec - madbg_t0.tv_nsec) / 1000;
+  // summary per 64 frames: logging every slow PUSCH would flood the log at 100 MHz
+  static uint64_t madbg_n, madbg_sum, madbg_max, madbg_late, madbg_window;
+  const uint64_t window = frame / 64;
+  const uint64_t prev_window = __atomic_exchange_n(&madbg_window, window, __ATOMIC_RELAXED);
+  if (prev_window != window) {
+    const uint64_t n = __atomic_exchange_n(&madbg_n, 0, __ATOMIC_RELAXED);
+    const uint64_t sum = __atomic_exchange_n(&madbg_sum, 0, __ATOMIC_RELAXED);
+    const uint64_t max_us = __atomic_exchange_n(&madbg_max, 0, __ATOMIC_RELAXED);
+    const uint64_t late = __atomic_exchange_n(&madbg_late, 0, __ATOMIC_RELAXED);
+    if (n > 0)
+      LOG_I(PHY,
+            "[MADBG] %4d.%2d PUSCH RX timing last 64 frames: %" PRIu64 " PUSCHs avg %" PRIu64 " us max %" PRIu64
+            " us >500us %" PRIu64 "\n",
+            frame,
+            slot,
+            n,
+            sum / n,
+            max_us,
+            late);
+  }
+  __atomic_fetch_add(&madbg_n, 1, __ATOMIC_RELAXED);
+  __atomic_fetch_add(&madbg_sum, madbg_us, __ATOMIC_RELAXED);
+  __atomic_fetch_add(&madbg_late, madbg_us > 500, __ATOMIC_RELAXED);
+  uint64_t cur_max = __atomic_load_n(&madbg_max, __ATOMIC_RELAXED);
+  while (madbg_us > cur_max
+         && !__atomic_compare_exchange_n(&madbg_max, &cur_max, madbg_us, false, __ATOMIC_RELAXED, __ATOMIC_RELAXED))
+    ;
   return 0;
 }

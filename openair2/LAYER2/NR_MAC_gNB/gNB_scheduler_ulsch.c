@@ -1529,7 +1529,8 @@ static int nr_srs_tpmi_estimation(const NR_PUSCH_Config_t *pusch_Config,
                                   const uint16_t num_gnb_antenna_elements,
                                   const uint16_t num_ue_srs_ports,
                                   const uint16_t num_prgs,
-                                  const uint8_t ul_ri)
+                                  const uint8_t ul_ri,
+                                  uint32_t tpmi_power[32])
 {
   if (ul_ri > 1) {
     LOG_D(NR_MAC, "TPMI computation for ul_ri %i is not implemented yet!\n", ul_ri);
@@ -1596,6 +1597,8 @@ static int nr_srs_tpmi_estimation(const NR_PUSCH_Config_t *pusch_Config,
     LOG_I(NR_MAC, "(tpmi %i) precoded_signal_power = %i\n", tpmi, precoded_signal_power);
 #endif
 
+    if (tpmi < 32)
+      tpmi_power[tpmi] = precoded_signal_power;
     if (precoded_signal_power > max_precoded_signal_power) {
       max_precoded_signal_power = precoded_signal_power;
       tpmi_sel = tpmi;
@@ -1603,6 +1606,142 @@ static int nr_srs_tpmi_estimation(const NR_PUSCH_Config_t *pusch_Config,
   }
 
   return tpmi_sel;
+}
+
+/* [MADBG] Float reference of the SRS RI/TPMI decisions, computed independently of nr_srs_ri_computation() and
+ * nr_srs_tpmi_estimation() to tell an algorithm problem from a channel problem:
+ * - max|h| and the samples >= 2^14, where h0 + h1 overflows the int16 accumulation of the TPMI estimation
+ * - per PRG, the eigenvalue spread of H^H H (2 UE ports): a large spread means the channel supports one layer only
+ * - per TPMI, the precoded power sum |H w|^2 with the TS 38.211 Table 6.3.1.5-1/-4 normalization (2 UE ports), which
+ *   the fixed-point metric (variance around the mean, unnormalized codebook) does not apply */
+static void madbg_srs_reference(const nfapi_nr_srs_normalized_channel_iq_matrix_t *m,
+                                const NR_PUSCH_Config_t *pusch_Config,
+                                long transform_precoding,
+                                uint8_t ul_ri,
+                                frame_t frame,
+                                slot_t slot,
+                                rnti_t rnti)
+{
+  const c16_t *h = (const c16_t *)m->channel_matrix;
+  const int ng = m->num_gnb_antenna_elements;
+  const int nu = m->num_ue_srs_ports;
+  const int np = m->num_prgs;
+  if (m->normalized_iq_representation != 1 || ng == 0 || np == 0) {
+    LOG_I(NR_MAC, "[MADBG] %4d.%2d SRS REF RNTI %04x skipped: iq_repr %d\n", frame, slot, rnti, m->normalized_iq_representation);
+    return;
+  }
+
+  int max_abs = 0, n_big = 0, n_zero = 0;
+  double port_pow[4] = {0};
+  for (int u = 0; u < nu && u < 4; u++) {
+    for (int g = 0; g < ng; g++) {
+      for (int p = 0; p < np; p++) {
+        const c16_t x = h[(u * ng + g) * np + p];
+        const int a = max(abs(x.r), abs(x.i));
+        max_abs = max(max_abs, a);
+        n_big += a >= (1 << 14);
+        n_zero += x.r == 0 && x.i == 0;
+        port_pow[u] += (double)x.r * x.r + (double)x.i * x.i;
+      }
+    }
+  }
+  char out[512];
+  int len = snprintf(out, sizeof(out), "max|h| %d >=2^14 %d zero %d port_pow_dB", max_abs, n_big, n_zero);
+  for (int u = 0; u < nu && u < 4; u++)
+    len += snprintf(out + len, sizeof(out) - len, " %.1f", 10 * log10(port_pow[u] / (ng * np) + 1e-9));
+
+  if (nu == 2) {
+    // per PRG eigenvalues of the 2x2 Gram matrix [a b; b* d] of the ng x 2 channel
+    float spread_db[np];
+    double corr = 0;
+    int n_valid = 0;
+    for (int p = 0; p < np; p++) {
+      double a = 0, d = 0, br = 0, bi = 0;
+      for (int g = 0; g < ng; g++) {
+        const c16_t h0 = h[(0 * ng + g) * np + p];
+        const c16_t h1 = h[(1 * ng + g) * np + p];
+        a += (double)h0.r * h0.r + (double)h0.i * h0.i;
+        d += (double)h1.r * h1.r + (double)h1.i * h1.i;
+        br += (double)h0.r * h1.r + (double)h0.i * h1.i;
+        bi += (double)h0.r * h1.i - (double)h0.i * h1.r;
+      }
+      if (a == 0 || d == 0)
+        continue;
+      const double b2 = br * br + bi * bi;
+      const double disc = sqrt((a - d) * (a - d) / 4 + b2);
+      const double l1 = (a + d) / 2 + disc;
+      const double l2 = max((a + d) / 2 - disc, 1e-9);
+      spread_db[n_valid++] = 10 * log10(l1 / l2);
+      corr += sqrt(b2 / (a * d));
+    }
+    if (n_valid > 0) {
+      int n_lt10 = 0;
+      float sorted[n_valid];
+      memcpy(sorted, spread_db, sizeof(sorted));
+      for (int i = 1; i < n_valid; i++) { // insertion sort, n_valid <= 272
+        const float v = sorted[i];
+        int j = i - 1;
+        while (j >= 0 && sorted[j] > v) {
+          sorted[j + 1] = sorted[j];
+          j--;
+        }
+        sorted[j + 1] = v;
+      }
+      for (int i = 0; i < n_valid; i++)
+        n_lt10 += sorted[i] < 10;
+      len += snprintf(out + len,
+                      sizeof(out) - len,
+                      " | eig spread dB p10 %.1f median %.1f p90 %.1f, PRGs <10dB %d/%d, |corr| %.2f",
+                      sorted[n_valid / 10],
+                      sorted[n_valid / 2],
+                      sorted[n_valid * 9 / 10],
+                      n_lt10,
+                      n_valid,
+                      corr / n_valid);
+    }
+
+    // precoded power per TPMI with the spec normalization, layers kept apart
+    const uint8_t nl = ul_ri + 1;
+    int additional_max_tpmi = -1;
+    const uint8_t max_tpmi = get_max_tpmi(pusch_Config, nu, &nl, &additional_max_tpmi);
+    len += snprintf(out + len, sizeof(out) - len, " | layers %d tpmi 0..%d ref_pow_dB", nl, max_tpmi);
+    int best = 0;
+    double best_pow = -1;
+    for (int tpmi = 0; tpmi <= max_tpmi && nl <= 2; tpmi++) {
+      // 1 layer: TPMI 0-1 scaled 1/sqrt(2), 2-5 scaled 1/2; 2 layers: TPMI 0 scaled 1/sqrt(2), 1-2 scaled 1/2
+      const double scale2 = (nl == 1 ? tpmi < 2 : tpmi < 1) ? 0.5 : 0.25;
+      double pw = 0;
+      for (int p = 0; p < np; p++) {
+        for (int g = 0; g < ng; g++) {
+          for (int l = 0; l < nl; l++) {
+            double yr = 0, yi = 0;
+            for (int u = 0; u < nu; u++) {
+              char w;
+              get_precoder_matrix_coef(&w, ul_ri, nu, transform_precoding, tpmi, u, l);
+              const c16_t hw = nr_h_times_w(h[(u * ng + g) * np + p], w);
+              yr += hw.r;
+              yi += hw.i;
+            }
+            pw += (yr * yr + yi * yi) * scale2;
+          }
+        }
+      }
+      len += snprintf(out + len, sizeof(out) - len, " %d:%.1f", tpmi, 10 * log10(pw / (ng * np) + 1e-9));
+      if (pw > best_pow) {
+        best_pow = pw;
+        best = tpmi;
+      }
+    }
+    len += snprintf(out + len, sizeof(out) - len, " -> ref TPMI %d", best);
+  }
+  LOG_I(NR_MAC,
+        "[MADBG] %4d.%2d SRS REF RNTI %04x maxRank %ld codebookSubset %ld %s\n",
+        frame,
+        slot,
+        rnti,
+        pusch_Config && pusch_Config->maxRank ? *pusch_Config->maxRank : -1,
+        pusch_Config && pusch_Config->codebookSubset ? *pusch_Config->codebookSubset : -1,
+        out);
 }
 
 void handle_nr_srs_measurements(gNB_MAC_INST *nrmac,
@@ -1726,6 +1865,9 @@ void handle_nr_srs_measurements(gNB_MAC_INST *nrmac,
       NR_UE_UL_BWP_t *current_BWP = &UE->current_UL_BWP;
       sched_ctrl->srs_feedback.sri = NR_SRS_SRI_0;
 
+      const uint8_t prev_ri = sched_ctrl->srs_feedback.ul_ri;
+      const uint8_t prev_tpmi = sched_ctrl->srs_feedback.tpmi;
+      uint32_t tpmi_power[32] = {0};
       start_meas(&cell->nr_srs_ri_computation_timer);
       nr_srs_ri_computation(&nr_srs_channel_iq_matrix, current_BWP, &sched_ctrl->srs_feedback.ul_ri);
       stop_meas(&cell->nr_srs_ri_computation_timer);
@@ -1737,8 +1879,40 @@ void handle_nr_srs_measurements(gNB_MAC_INST *nrmac,
                                                              nr_srs_channel_iq_matrix.num_gnb_antenna_elements,
                                                              nr_srs_channel_iq_matrix.num_ue_srs_ports,
                                                              nr_srs_channel_iq_matrix.num_prgs,
-                                                             sched_ctrl->srs_feedback.ul_ri);
+                                                             sched_ctrl->srs_feedback.ul_ri,
+                                                             tpmi_power);
       stop_meas(&cell->nr_srs_tpmi_computation_timer);
+
+      if (sched_ctrl->srs_feedback.ul_ri != prev_ri || sched_ctrl->srs_feedback.tpmi != prev_tpmi || frame % 64 == 0) {
+        char pw[256] = "";
+        int len = 0;
+        for (int t = 0; t < 32 && len < sizeof(pw) - 16; t++)
+          if (tpmi_power[t])
+            len += snprintf(pw + len, sizeof(pw) - len, " %d:%u", t, tpmi_power[t]);
+        LOG_I(NR_MAC,
+              "[MADBG] %4d.%2d SRS RNTI %04x iq_repr %d gNB ant %d UE ports %d prgs %d prg_size %d UL-RI %d->%d TPMI %d->%d "
+              "power%s\n",
+              frame,
+              slot,
+              UE->rnti,
+              nr_srs_channel_iq_matrix.normalized_iq_representation,
+              nr_srs_channel_iq_matrix.num_gnb_antenna_elements,
+              nr_srs_channel_iq_matrix.num_ue_srs_ports,
+              nr_srs_channel_iq_matrix.num_prgs,
+              nr_srs_channel_iq_matrix.prg_size,
+              prev_ri + 1,
+              sched_ctrl->srs_feedback.ul_ri + 1,
+              prev_tpmi,
+              sched_ctrl->srs_feedback.tpmi,
+              pw);
+        madbg_srs_reference(&nr_srs_channel_iq_matrix,
+                            current_BWP->pusch_Config,
+                            current_BWP->transform_precoding,
+                            sched_ctrl->srs_feedback.ul_ri,
+                            frame,
+                            slot,
+                            UE->rnti);
+      }
 
       sprintf(stats->srs_stats, "UL-RI %d, TPMI %d", sched_ctrl->srs_feedback.ul_ri + 1, sched_ctrl->srs_feedback.tpmi);
 
@@ -2704,6 +2878,32 @@ void post_process_ulsch(gNB_MAC_INST *nr_mac,
                ss->searchSpaceType->present);
 
   cur_harq->sched_pusch.tpc_pusch = tpc;
+  if (frame % 64 == 0 || cur_harq->round > 0)
+    LOG_I(NR_MAC,
+          "[MADBG] %4d.%2d PUSCH RNTI %04x sched %4d.%2d RBs %d+%d sym %d+%d MCS %d (table %d) Qm %d layers %d TPMI %d SRS RI %d "
+          "TPMI %d TBS %u HARQ %d round %d TPC %d SNR %.1f dB BSR %d\n",
+          frame,
+          slot,
+          UE->rnti,
+          sched_pusch->frame,
+          sched_pusch->slot,
+          sched_pusch->rbStart,
+          sched_pusch->rbSize,
+          sched_pusch->tda_info.startSymbolIndex,
+          sched_pusch->tda_info.nrOfSymbols,
+          sched_pusch->mcs,
+          current_BWP->mcs_table,
+          sched_pusch->Qm,
+          sched_pusch->nrOfLayers,
+          tpmi ? *tpmi : sched_ctrl->srs_feedback.tpmi,
+          sched_ctrl->srs_feedback.ul_ri + 1,
+          sched_ctrl->srs_feedback.tpmi,
+          sched_pusch->tb_size,
+          harq_id,
+          cur_harq->round,
+          tpc,
+          nr_mac_get_snr(&sched_ctrl->pusch_pc),
+          sched_ctrl->estimated_ul_buffer - sched_ctrl->sched_ul_bytes);
 
   if (sched_srs > 0) {
     if (!nr_schedule_aperiodic_srs(nr_mac, cell, UE, sched_pusch->frame, sched_pusch->slot, sched_pusch->tda_info.k2, sched_srs))

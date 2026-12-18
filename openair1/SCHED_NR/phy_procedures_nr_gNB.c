@@ -666,6 +666,31 @@ static int nr_ulsch_procedures(PHY_VARS_gNB *gNB,
       nr_fill_indication(gNB, ulsch->frame, ulsch->slot, pusch, pusch_pdu, stats, NULL, 0, crc, pdu);
       gNBdumpScopeData(gNB, ulsch->slot, ulsch->frame, "ULSCH_NACK");
       LOG_D(PHY, "ULSCH %d in error\n",ULSCH_id);
+      LOG_I(PHY,
+            "[MADBG] %4d.%2d PUSCH NACK RNTI %04x HARQ %d round %d RV %d RBs %d+%d sym %d+%d MCS %d Qm %d layers %d ant %d TBS %d "
+            "C %d processed %d crc_ok %d DTX %d abort %d power %d dB noise %d dB\n",
+            ulsch->frame,
+            ulsch->slot,
+            ulsch->rnti,
+            ulsch->harq_pid,
+            ulsch_harq->round,
+            pusch_pdu->pusch_data.rv_index,
+            pusch_pdu->rb_start,
+            pusch_pdu->rb_size,
+            pusch_pdu->start_symbol_index,
+            pusch_pdu->nr_of_symbols,
+            pusch_pdu->mcs_index,
+            pusch_pdu->qam_mod_order,
+            pusch_pdu->nrOfLayers,
+            pusch_pdu->param_v4.numSpatialStreamIndices,
+            pusch_pdu->pusch_data.tb_size,
+            ulsch_harq->C,
+            ulsch_harq->processedSegments,
+            crc_valid,
+            pusch->DTX,
+            check_abort(&ulsch_harq->abort_decode),
+            dB_fixed(pusch->ulsch_power_tot),
+            dB_fixed(pusch->ulsch_noise_power_tot));
       ulsch->last_iteration_cnt = ulsch->max_ldpc_iterations; // Setting to max_ldpc_iterations is sufficient given that this variable is only used for checking for failure
     }
   }
