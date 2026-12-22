@@ -8,6 +8,10 @@
 #include <stdbool.h>
 #include <stdint.h>
 
+#define LPP_POS_MODE_STANDALONE 0x1
+#define LPP_POS_MODE_UE_BASED 0x2
+#define LPP_POS_MODE_UE_ASSISTED 0x4
+
 typedef enum { LPP_INITIATOR_LOCATION_SERVER, LPP_INITIATOR_TARGET_DEVICE } lpp_initiator_t;
 
 /// LPP-Message header
@@ -34,5 +38,271 @@ typedef struct {
   // NR Multi-RTT capabilities requested
   bool nr_multi_rtt;
 } lpp_request_capabilities_t;
+
+typedef enum lpp_max_nr_of_trp_across_freqs_e {
+  LPP_MAX_NR_OF_TRP_ACROSS_FREQS_N4,
+  LPP_MAX_NR_OF_TRP_ACROSS_FREQS_N6,
+  LPP_MAX_NR_OF_TRP_ACROSS_FREQS_N12,
+  LPP_MAX_NR_OF_TRP_ACROSS_FREQS_N16,
+  LPP_MAX_NR_OF_TRP_ACROSS_FREQS_N32,
+  LPP_MAX_NR_OF_TRP_ACROSS_FREQS_N64,
+  LPP_MAX_NR_OF_TRP_ACROSS_FREQS_N128,
+  LPP_MAX_NR_OF_TRP_ACROSS_FREQS_N256
+} lpp_max_nr_of_trp_across_freqs_pr;
+
+typedef enum lpp_max_nr_of_dl_prs_resources_per_resource_set_e {
+  LPP_MAX_NR_OF_DL_PRS_RESOURCES_PER_RESOURCE_SET_N1,
+  LPP_MAX_NR_OF_DL_PRS_RESOURCES_PER_RESOURCE_SET_N2,
+  LPP_MAX_NR_OF_DL_PRS_RESOURCES_PER_RESOURCE_SET_N4,
+  LPP_MAX_NR_OF_DL_PRS_RESOURCES_PER_RESOURCE_SET_N8,
+  LPP_MAX_NR_OF_DL_PRS_RESOURCES_PER_RESOURCE_SET_N16,
+  LPP_MAX_NR_OF_DL_PRS_RESOURCES_PER_RESOURCE_SET_N32,
+  LPP_MAX_NR_OF_DL_PRS_RESOURCES_PER_RESOURCE_SET_N64
+} lpp_max_nr_of_dl_prs_resources_per_resource_set_pr;
+
+typedef enum lpp_max_nr_of_dl_prs_resources_per_positioning_frequencylayer_e {
+  LPP_MAX_NR_OF_DL_PRS_RESOURCES_PER_POSITIONING_FREQUENCYLAYER_N6,
+  LPP_MAX_NR_OF_DL_PRS_RESOURCES_PER_POSITIONING_FREQUENCYLAYER_N24,
+  LPP_MAX_NR_OF_DL_PRS_RESOURCES_PER_POSITIONING_FREQUENCYLAYER_N32,
+  LPP_MAX_NR_OF_DL_PRS_RESOURCES_PER_POSITIONING_FREQUENCYLAYER_N64,
+  LPP_MAX_NR_OF_DL_PRS_RESOURCES_PER_POSITIONING_FREQUENCYLAYER_N96,
+  LPP_MAX_NR_OF_DL_PRS_RESOURCES_PER_POSITIONING_FREQUENCYLAYER_N128,
+  LPP_MAX_NR_OF_DL_PRS_RESOURCES_PER_POSITIONING_FREQUENCYLAYER_N256,
+  LPP_MAX_NR_OF_DL_PRS_RESOURCES_PER_POSITIONING_FREQUENCYLAYER_N512,
+  LPP_MAX_NR_OF_DL_PRS_RESOURCES_PER_POSITIONING_FREQUENCYLAYER_N1024
+} lpp_max_nr_of_dl_prs_resources_per_positioning_frequencylayer_pr;
+
+typedef enum lpp_fr1_only_e {
+  LPP_FR1_ONLY_N6,
+  LPP_FR1_ONLY_N24,
+  LPP_FR1_ONLY_N64,
+  LPP_FR1_ONLY_N128,
+  LPP_FR1_ONLY_N192,
+  LPP_FR1_ONLY_N256,
+  LPP_FR1_ONLY_N512,
+  LPP_FR1_ONLY_N1024,
+  LPP_FR1_ONLY_N2048
+} lpp_fr1_only_pr;
+
+typedef enum lpp_fr2_only_e {
+  LPP_FR2_ONLY_N24,
+  LPP_FR2_ONLY_N64,
+  LPP_FR2_ONLY_N96,
+  LPP_FR2_ONLY_N128,
+  LPP_FR2_ONLY_N192,
+  LPP_FR2_ONLY_N256,
+  LPP_FR2_ONLY_N512,
+  LPP_FR2_ONLY_N1024,
+  LPP_FR2_ONLY_N2048
+} lpp_fr2_only_pr;
+
+typedef enum lpp_fr1_of_fr1_fr2_mix_e {
+  LPP_FR1_OF_FR1_FR2_MIX_N6,
+  LPP_FR1_OF_FR1_FR2_MIX_N24,
+  LPP_FR1_OF_FR1_FR2_MIX_N64,
+  LPP_FR1_OF_FR1_FR2_MIX_N96,
+  LPP_FR1_OF_FR1_FR2_MIX_N128,
+  LPP_FR1_OF_FR1_FR2_MIX_N192,
+  LPP_FR1_OF_FR1_FR2_MIX_N256,
+  LPP_FR1_OF_FR1_FR2_MIX_N512,
+  LPP_FR1_OF_FR1_FR2_MIX_N1024,
+  LPP_FR1_OF_FR1_FR2_MIX_N2048
+} lpp_fr1_of_fr1_fr2_mix_pr;
+
+typedef enum lpp_supported_bandwidth_prs_fr1_e {
+  LPP_SUPPORTED_BANDWIDTH_PRS_FR1_MHZ5,
+  LPP_SUPPORTED_BANDWIDTH_PRS_FR1_MHZ10,
+  LPP_SUPPORTED_BANDWIDTH_PRS_FR1_MHZ20,
+  LPP_SUPPORTED_BANDWIDTH_PRS_FR1_MHZ40,
+  LPP_SUPPORTED_BANDWIDTH_PRS_FR1_MHZ50,
+  LPP_SUPPORTED_BANDWIDTH_PRS_FR1_MHZ80,
+  LPP_SUPPORTED_BANDWIDTH_PRS_FR1_MHZ100
+} lpp_supported_bandwidth_prs_fr1_pr;
+
+typedef enum lpp_supported_bandwidth_prs_fr2_e {
+  LPP_SUPPORTED_BANDWIDTH_PRS_FR2_MHZ50,
+  LPP_SUPPORTED_BANDWIDTH_PRS_FR2_MHZ100,
+  LPP_SUPPORTED_BANDWIDTH_PRS_FR2_MHZ200,
+  LPP_SUPPORTED_BANDWIDTH_PRS_FR2_MHZ400
+} lpp_supported_bandwidth_prs_fr2_pr;
+
+typedef enum lpp_dl_prs_buffer_type_e { LPP_DL_PRS_BUFFER_TYPE_TYPE1, LPP_DL_PRS_BUFFER_TYPE_TYPE2 } lpp_dl_prs_buffer_type_pr;
+
+typedef enum lpp_duration_of_prs_processing_symbols_e {
+  LPP_DURATION_OF_PRS_PROCESSING_SYMBOLS_NDOT125,
+  LPP_DURATION_OF_PRS_PROCESSING_SYMBOLS_NDOT25,
+  LPP_DURATION_OF_PRS_PROCESSING_SYMBOLS_NDOT5,
+  LPP_DURATION_OF_PRS_PROCESSING_SYMBOLS_N1,
+  LPP_DURATION_OF_PRS_PROCESSING_SYMBOLS_N2,
+  LPP_DURATION_OF_PRS_PROCESSING_SYMBOLS_N4,
+  LPP_DURATION_OF_PRS_PROCESSING_SYMBOLS_N6,
+  LPP_DURATION_OF_PRS_PROCESSING_SYMBOLS_N8,
+  LPP_DURATION_OF_PRS_PROCESSING_SYMBOLS_N12,
+  LPP_DURATION_OF_PRS_PROCESSING_SYMBOLS_N16,
+  LPP_DURATION_OF_PRS_PROCESSING_SYMBOLS_N20,
+  LPP_DURATION_OF_PRS_PROCESSING_SYMBOLS_N25,
+  LPP_DURATION_OF_PRS_PROCESSING_SYMBOLS_N30,
+  LPP_DURATION_OF_PRS_PROCESSING_SYMBOLS_N32,
+  LPP_DURATION_OF_PRS_PROCESSING_SYMBOLS_N35,
+  LPP_DURATION_OF_PRS_PROCESSING_SYMBOLS_N40,
+  LPP_DURATION_OF_PRS_PROCESSING_SYMBOLS_N45,
+  LPP_DURATION_OF_PRS_PROCESSING_SYMBOLS_N50
+} lpp_duration_of_prs_processing_symbols_pr;
+
+typedef enum lpp_duration_of_prs_processing_symbols_in_every_tms_e {
+  LPP_DURATION_OF_PRS_PROCESSING_SYMBOLS_IN_EVERY_TMS_N8,
+  LPP_DURATION_OF_PRS_PROCESSING_SYMBOLS_IN_EVERY_TMS_N16,
+  LPP_DURATION_OF_PRS_PROCESSING_SYMBOLS_IN_EVERY_TMS_N20,
+  LPP_DURATION_OF_PRS_PROCESSING_SYMBOLS_IN_EVERY_TMS_N30,
+  LPP_DURATION_OF_PRS_PROCESSING_SYMBOLS_IN_EVERY_TMS_N40,
+  LPP_DURATION_OF_PRS_PROCESSING_SYMBOLS_IN_EVERY_TMS_N80,
+  LPP_DURATION_OF_PRS_PROCESSING_SYMBOLS_IN_EVERY_TMS_N160,
+  LPP_DURATION_OF_PRS_PROCESSING_SYMBOLS_IN_EVERY_TMS_N320,
+  LPP_DURATION_OF_PRS_PROCESSING_SYMBOLS_IN_EVERY_TMS_N640,
+  LPP_DURATION_OF_PRS_PROCESSING_SYMBOLS_IN_EVERY_TMS_N1280
+} lpp_duration_of_prs_processing_symbols_in_every_tms_pr;
+
+typedef enum lpp_max_num_of_dl_prs_res_processed_per_slot_e {
+  LPP_MAX_NUM_OF_DL_PRS_RES_PROCESSED_PER_SLOT_N1,
+  LPP_MAX_NUM_OF_DL_PRS_RES_PROCESSED_PER_SLOT_N2,
+  LPP_MAX_NUM_OF_DL_PRS_RES_PROCESSED_PER_SLOT_N4,
+  LPP_MAX_NUM_OF_DL_PRS_RES_PROCESSED_PER_SLOT_N8,
+  LPP_MAX_NUM_OF_DL_PRS_RES_PROCESSED_PER_SLOT_N16,
+  LPP_MAX_NUM_OF_DL_PRS_RES_PROCESSED_PER_SLOT_N24,
+  LPP_MAX_NUM_OF_DL_PRS_RES_PROCESSED_PER_SLOT_N32,
+  LPP_MAX_NUM_OF_DL_PRS_RES_PROCESSED_PER_SLOT_N48,
+  LPP_MAX_NUM_OF_DL_PRS_RES_PROCESSED_PER_SLOT_N64
+} lpp_max_num_of_dl_prs_res_processed_per_slot_pr;
+
+/// DL-PRS-ResourcesCapabilityPerBand-r16
+typedef struct lpp_dl_prs_resources_capability_per_band_s {
+  uint16_t freq_band_indicator_nr;
+  lpp_max_nr_of_dl_prs_resources_per_resource_set_pr max_nr_of_dl_prs_resources_per_resource_set;
+  lpp_max_nr_of_dl_prs_resources_per_positioning_frequencylayer_pr max_nr_of_dl_prs_resources_per_positioning_frequencylayer;
+} lpp_dl_prs_resources_capability_per_band_t;
+
+typedef struct lpp_fr1_fr2_mix_s {
+  lpp_fr1_of_fr1_fr2_mix_pr fr1;
+  lpp_fr2_only_pr fr2;
+} lpp_fr1_fr2_mix_t;
+
+typedef union lpp_max_nr_of_dl_prs_resources_across_all_fl_trp_resource_set_c {
+  lpp_fr1_only_pr fr1_only;
+  lpp_fr2_only_pr fr2_only;
+  lpp_fr1_fr2_mix_t fr1_fr2_mix;
+} lpp_max_nr_of_dl_prs_resources_across_all_fl_trp_resource_set_u;
+
+typedef enum lpp_max_nr_of_dl_prs_resources_across_all_fl_trp_resource_set_e {
+  LPP_MAX_NR_OF_DL_PRS_RESOURCES_ACROSS_ALL_FL_TRP_RESOURCE_SET_PR_NOTHING,
+  LPP_MAX_NR_OF_DL_PRS_RESOURCES_ACROSS_ALL_FL_TRP_RESOURCE_SET_PR_FR1_ONLY,
+  LPP_MAX_NR_OF_DL_PRS_RESOURCES_ACROSS_ALL_FL_TRP_RESOURCE_SET_PR_FR2_ONLY,
+  LPP_MAX_NR_OF_DL_PRS_RESOURCES_ACROSS_ALL_FL_TRP_RESOURCE_SET_PR_FR1_FR2_MIX
+} lpp_max_nr_of_dl_prs_resources_across_all_fl_trp_resource_set_pr;
+
+typedef struct lpp_max_nr_of_dl_prs_resources_across_all_fl_trp_resource_set_s {
+  lpp_max_nr_of_dl_prs_resources_across_all_fl_trp_resource_set_pr present;
+  lpp_max_nr_of_dl_prs_resources_across_all_fl_trp_resource_set_u choice;
+} lpp_max_nr_of_dl_prs_resources_across_all_fl_trp_resource_set_t;
+
+/// DL-PRS-ResourcesBandCombination-r16
+typedef struct lpp_dl_prs_resources_band_combination_s {
+  uint8_t band_list_length;
+  uint16_t *freq_band_indicator_nr;
+  lpp_max_nr_of_dl_prs_resources_across_all_fl_trp_resource_set_t max_nr_of_dl_prs_resources_across_all_fl_trp_resource_set;
+} lpp_dl_prs_resources_band_combination_t;
+
+/// NR-DL-PRS-ResourcesCapability-r16
+typedef struct lpp_nr_dl_prs_resources_capability_s {
+  uint8_t max_nr_of_dl_prs_resource_set_per_trp_per_frequency_layer;
+  lpp_max_nr_of_trp_across_freqs_pr max_nr_of_trp_across_freqs;
+  uint8_t max_nr_of_pos_layer;
+  uint16_t dl_prs_resources_capability_band_list_length;
+  lpp_dl_prs_resources_capability_per_band_t *dl_prs_resources_capability_per_band;
+  uint16_t dl_prs_resources_band_combination_list_length;
+  lpp_dl_prs_resources_band_combination_t *dl_prs_resources_band_combination;
+} lpp_nr_dl_prs_resources_capability_t;
+
+/// NR-DL-TDOA-MeasurementCapability-r16
+typedef struct lpp_nr_dl_tdoa_measurement_capability_s {
+  uint8_t dl_rstd_measurement_per_pair_of_trp_fr1;
+  uint8_t dl_rstd_measurement_per_pair_of_trp_fr2;
+  bool support_of_dl_prs_rsrp_meas_fr1;
+  bool support_of_dl_prs_rsrp_meas_fr2;
+} lpp_nr_dl_tdoa_measurement_capability_t;
+
+/// DL-PRS-QCL-ProcessingCapabilityPerBand-r16
+typedef struct lpp_dl_prs_qcl_processing_capability_per_band_s {
+  uint16_t freq_band_indicator_nr;
+  bool ssb_from_neigh_cell_as_qcl;
+  bool prs_from_serv_neigh_cell_as_qcl;
+} lpp_dl_prs_qcl_processing_capability_per_band_t;
+
+/// NR-DL-PRS-QCL-ProcessingCapability-r16
+typedef struct lpp_nr_dl_prs_qcl_processing_capability_s {
+  uint16_t dl_prs_qcl_processing_capability_band_list_length;
+  lpp_dl_prs_qcl_processing_capability_per_band_t *dl_prs_qcl_processing_capability_per_band;
+} lpp_nr_dl_prs_qcl_processing_capability_t;
+
+typedef union lpp_supported_bandwidth_prs_c {
+  lpp_supported_bandwidth_prs_fr1_pr fr1;
+  lpp_supported_bandwidth_prs_fr2_pr fr2;
+} lpp_supported_bandwidth_prs_u;
+
+typedef enum lpp_supported_bandwidth_prs_e {
+  LPP_SUPPORTED_BANDWIDTH_PRS_PR_NOTHING,
+  LPP_SUPPORTED_BANDWIDTH_PRS_PR_FR1,
+  LPP_SUPPORTED_BANDWIDTH_PRS_PR_FR2
+} lpp_supported_bandwidth_prs_pr;
+
+typedef struct lpp_supported_bandwidth_prs_s {
+  lpp_supported_bandwidth_prs_pr present;
+  lpp_supported_bandwidth_prs_u choice;
+} lpp_supported_bandwidth_prs_t;
+
+typedef struct lpp_duration_of_prs_processing_s {
+  lpp_duration_of_prs_processing_symbols_pr duration_of_prs_processing_symbols;
+  lpp_duration_of_prs_processing_symbols_in_every_tms_pr duration_of_prs_processing_symbols_in_every_tms;
+} lpp_duration_of_prs_processing_t;
+
+typedef struct lpp_max_num_of_dl_prs_res_processed_per_slot_s {
+  lpp_max_num_of_dl_prs_res_processed_per_slot_pr *scs15;
+  lpp_max_num_of_dl_prs_res_processed_per_slot_pr *scs30;
+  lpp_max_num_of_dl_prs_res_processed_per_slot_pr *scs60;
+  lpp_max_num_of_dl_prs_res_processed_per_slot_pr *scs120;
+} lpp_max_num_of_dl_prs_res_processed_per_slot_t;
+
+/// PRS-ProcessingCapabilityPerBand-r16
+typedef struct lpp_prs_processing_capability_per_band_s {
+  uint16_t freq_band_indicator_nr;
+  lpp_supported_bandwidth_prs_t supported_bandwidth_prs;
+  lpp_dl_prs_buffer_type_pr dl_prs_buffer_type;
+  lpp_duration_of_prs_processing_t duration_of_prs_processing;
+  lpp_max_num_of_dl_prs_res_processed_per_slot_t max_num_of_dl_prs_res_processed_per_slot;
+} lpp_prs_processing_capability_per_band_t;
+
+/// NR-DL-PRS-ProcessingCapability-r16
+typedef struct lpp_nr_dl_prs_processing_capability_s {
+  uint16_t prs_processing_capability_band_list_length;
+  lpp_prs_processing_capability_per_band_t *prs_processing_capability_per_band;
+  uint8_t max_supported_freq_layers;
+  bool simul_lte_nr_prs;
+} lpp_nr_dl_prs_processing_capability_t;
+
+/// NR-DL-TDOA-ProvideCapabilities-r16
+typedef struct lpp_nr_dl_tdoa_provide_capabilities_s {
+  uint8_t nr_dl_tdoa_mode;
+  lpp_nr_dl_prs_resources_capability_t nr_dl_tdoa_prs_capability;
+  lpp_nr_dl_tdoa_measurement_capability_t nr_dl_tdoa_measurement_capability;
+  lpp_nr_dl_prs_qcl_processing_capability_t nr_dl_prs_qcl_processing_capability;
+  lpp_nr_dl_prs_processing_capability_t nr_dl_prs_processing_capability;
+  bool additional_paths_report;
+  uint8_t *periodical_reporting;
+} lpp_nr_dl_tdoa_provide_capabilities_t;
+
+/// ProvideCapabilities
+typedef struct lpp_provide_capabilities_s {
+  lpp_header_t header;
+  lpp_nr_dl_tdoa_provide_capabilities_t *nr_dl_tdoa_provide_capabilities;
+} lpp_provide_capabilities_t;
 
 #endif /* LPP_MESSAGES_TYPES_H_ */

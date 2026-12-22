@@ -24,6 +24,7 @@
 
 /// UE side receive/response LPP message context
 typedef struct lpp_ue_info_s {
+  lpp_nr_dl_tdoa_provide_capabilities_t *dl_tdoa;
   uint8_t sequence_number;
   byte_array_t response;
 } lpp_ue_info_t;

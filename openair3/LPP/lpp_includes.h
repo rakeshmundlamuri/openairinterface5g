@@ -13,5 +13,12 @@
 #include "LPP_NR-Multi-RTT-RequestCapabilities-r16.h"
 #include "LPP_RequestCapabilities-r9-IEs.h"
 #include "LPP_RequestCapabilities.h"
+#include "LPP_DL-PRS-QCL-ProcessingCapabilityPerBand-r16.h"
+#include "LPP_DL-PRS-ResourcesBandCombination-r16.h"
+#include "LPP_DL-PRS-ResourcesCapabilityPerBand-r16.h"
+#include "LPP_NR-DL-TDOA-ProvideCapabilities-r16.h"
+#include "LPP_PRS-ProcessingCapabilityPerBand-r16.h"
+#include "LPP_ProvideCapabilities-r9-IEs.h"
+#include "LPP_ProvideCapabilities.h"
 
 #endif /* LPP_INCLUDES_H_ */
