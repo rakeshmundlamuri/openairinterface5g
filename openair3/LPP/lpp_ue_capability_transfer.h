@@ -12,6 +12,7 @@ int decode_lpp_request_capabilities(lpp_request_capabilities_t *out, const LPP_L
 void free_lpp_request_capabilities(lpp_request_capabilities_t *msg);
 LPP_LPP_Message_t encode_lpp_provide_capabilities(const lpp_provide_capabilities_t *in);
 void free_lpp_nr_dl_tdoa_provide_capabilities(lpp_nr_dl_tdoa_provide_capabilities_t *c);
+void free_lpp_nr_multi_rtt_provide_capabilities(lpp_nr_multi_rtt_provide_capabilities_t *c);
 void free_lpp_provide_capabilities(lpp_provide_capabilities_t *msg);
 #ifdef ENABLE_TESTS
 int decode_lpp_provide_capabilities(lpp_provide_capabilities_t *out, const LPP_LPP_Message_t *pdu);

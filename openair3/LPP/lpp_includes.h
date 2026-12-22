@@ -20,5 +20,12 @@
 #include "LPP_PRS-ProcessingCapabilityPerBand-r16.h"
 #include "LPP_ProvideCapabilities-r9-IEs.h"
 #include "LPP_ProvideCapabilities.h"
+#include "LPP_NR-Multi-RTT-ProvideCapabilities-r16.h"
+#include "LPP_NR-Multi-RTT-MeasurementCapability-r16.h"
+#include "LPP_NR-UL-SRS-Capability-r16.h"
+#include "LPP_SRS-CapabilityPerBand-r16.h"
+#include "LPP_SRS-PosResourcesPerBand-r16.h"
+#include "LPP_OLPC-SRS-Pos-r16.h"
+#include "LPP_SpatialRelationsSRS-Pos-r16.h"
 
 #endif /* LPP_INCLUDES_H_ */

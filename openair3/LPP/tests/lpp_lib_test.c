@@ -127,6 +127,21 @@ static lpp_nr_dl_tdoa_provide_capabilities_t create_nr_dl_tdoa_provide_capabilit
   return out;
 }
 
+static lpp_nr_multi_rtt_provide_capabilities_t create_nr_multi_rtt_provide_capabilities(uint16_t band, bool fr2)
+{
+  lpp_nr_multi_rtt_provide_capabilities_t out = {0};
+  fill_prs_capabilities(&out.nr_multi_rtt_prs_capability,
+                        &out.nr_dl_prs_qcl_processing_capability,
+                        &out.nr_dl_prs_processing_capability,
+                        band,
+                        fr2);
+  lpp_nr_ul_srs_capability_t *srs = &out.nr_ul_srs_capability;
+  srs->srs_capability_band_list_length = 1;
+  srs->srs_capability_per_band = calloc_or_fail(1, sizeof(*srs->srs_capability_per_band));
+  srs->srs_capability_per_band[0].freq_band_indicator_nr = band;
+  return out;
+}
+
 /** @brief Add all the OPTIONAL elements to NR DL-TDOA capabilities of create_nr_dl_tdoa_provide_capabilities() */
 static void add_nr_dl_tdoa_optional_elements(lpp_nr_dl_tdoa_provide_capabilities_t *c)
 {
@@ -171,6 +186,49 @@ static void add_nr_dl_tdoa_optional_elements(lpp_nr_dl_tdoa_provide_capabilities
 }
 
 /** @brief Test LPP Provide Capabilities enc/dec, FR1 and FR2; decoding must fail on a truncated message */
+// all the OPTIONAL elements of Multi-RTT
+static void add_multi_rtt_optional_elements(lpp_nr_multi_rtt_provide_capabilities_t *c)
+{
+  lpp_nr_multi_rtt_measurement_capability_t *meas = &c->nr_multi_rtt_measurement_capability;
+  meas->max_nr_of_rx_tx_meas_fr1 = malloc_or_fail(sizeof(*meas->max_nr_of_rx_tx_meas_fr1));
+  *meas->max_nr_of_rx_tx_meas_fr1 = 4;
+  meas->max_nr_of_rx_tx_meas_fr2 = malloc_or_fail(sizeof(*meas->max_nr_of_rx_tx_meas_fr2));
+  *meas->max_nr_of_rx_tx_meas_fr2 = 1;
+  meas->support_of_rsrp_meas_fr1 = true;
+  meas->support_of_rsrp_meas_fr2 = true;
+  meas->srs_assoc_prs_multi_layers_fr1 = true;
+  meas->srs_assoc_prs_multi_layers_fr2 = true;
+
+  lpp_nr_ul_srs_capability_t *srs = &c->nr_ul_srs_capability;
+  lpp_srs_capability_per_band_t *sb = &srs->srs_capability_per_band[0];
+  sb->olpc_srs_pos = calloc_or_fail(1, sizeof(*sb->olpc_srs_pos));
+  sb->olpc_srs_pos->olpc_srs_pos_based_on_prs_serving = true;
+  sb->olpc_srs_pos->olpc_srs_pos_based_on_ssb_neigh = true;
+  sb->olpc_srs_pos->olpc_srs_pos_based_on_prs_neigh = true;
+  sb->olpc_srs_pos->max_number_path_loss_estimate_per_serving = malloc_or_fail(sizeof(unsigned int));
+  *sb->olpc_srs_pos->max_number_path_loss_estimate_per_serving = LPP_MAX_NUMBER_PATH_LOSS_ESTIMATE_PER_SERVING_N16;
+  sb->spatial_relations_srs_pos = calloc_or_fail(1, sizeof(*sb->spatial_relations_srs_pos));
+  *sb->spatial_relations_srs_pos = (lpp_spatial_relations_srs_pos_t){true, true, true, true, true, true};
+
+  srs->srs_pos_resource_config_ca_band_list_length = 1;
+  srs->srs_pos_resources_per_band = calloc_or_fail(1, sizeof(*srs->srs_pos_resources_per_band));
+  lpp_srs_pos_resources_per_band_t *pr = &srs->srs_pos_resources_per_band[0];
+  pr->freq_band_indicator_nr = sb->freq_band_indicator_nr;
+  pr->max_number_srs_pos_resource_sets_per_bwp = LPP_MAX_NUMBER_SRS_POS_RESOURCE_SETS_PER_BWP_N16;
+  pr->max_number_srs_pos_resources_per_bwp = LPP_MAX_NUMBER_SRS_POS_RESOURCES_PER_BWP_N64;
+  pr->max_number_periodic_srs_pos_resources_per_bwp = LPP_MAX_NUMBER_SRS_POS_RESOURCES_PER_BWP_N32;
+  pr->max_number_ap_srs_pos_resources_per_bwp = malloc_or_fail(sizeof(unsigned int));
+  *pr->max_number_ap_srs_pos_resources_per_bwp = LPP_MAX_NUMBER_SRS_POS_RESOURCES_PER_BWP_N8;
+  pr->max_number_sp_srs_pos_resources_per_bwp = malloc_or_fail(sizeof(unsigned int));
+  *pr->max_number_sp_srs_pos_resources_per_bwp = LPP_MAX_NUMBER_SRS_POS_RESOURCES_PER_BWP_N4;
+  srs->max_number_srs_pos_path_loss_estimate_all_serving_cells = malloc_or_fail(sizeof(unsigned int));
+  *srs->max_number_srs_pos_path_loss_estimate_all_serving_cells = LPP_MAX_NUMBER_SRS_POS_PATH_LOSS_ESTIMATE_ALL_SERVING_CELLS_N8;
+  srs->max_number_srs_pos_spatial_relations_all_serving_cells = malloc_or_fail(sizeof(unsigned int));
+  *srs->max_number_srs_pos_spatial_relations_all_serving_cells = LPP_MAX_NUMBER_SRS_POS_SPATIAL_RELATIONS_ALL_SERVING_CELLS_N0;
+  c->additional_paths_report = true;
+  c->periodical_reporting = true;
+}
+
 static void test_lpp_provide_capabilities(void)
 {
   const struct {
@@ -181,6 +239,9 @@ static void test_lpp_provide_capabilities(void)
     lpp_nr_dl_tdoa_provide_capabilities_t caps = create_nr_dl_tdoa_provide_capabilities(bands[i].band, bands[i].fr2);
     lpp_nr_dl_tdoa_provide_capabilities_t caps_all = create_nr_dl_tdoa_provide_capabilities(bands[i].band, bands[i].fr2);
     add_nr_dl_tdoa_optional_elements(&caps_all);
+    lpp_nr_multi_rtt_provide_capabilities_t rtt = create_nr_multi_rtt_provide_capabilities(bands[i].band, bands[i].fr2);
+    lpp_nr_multi_rtt_provide_capabilities_t rtt_all = create_nr_multi_rtt_provide_capabilities(bands[i].band, bands[i].fr2);
+    add_multi_rtt_optional_elements(&rtt_all);
     lpp_provide_capabilities_t variants[] = {
         {.header = {.initiator = LPP_INITIATOR_TARGET_DEVICE, .transaction_number = 9, .end_transaction = true},
          .nr_dl_tdoa_provide_capabilities = &caps},
@@ -191,6 +252,13 @@ static void test_lpp_provide_capabilities(void)
                     .sequence_number = &(uint8_t){7},
                     .ack_indicator = &(uint8_t){1}},
          .nr_dl_tdoa_provide_capabilities = &caps_all},
+        // Multi-RTT only
+        {.header = {.initiator = LPP_INITIATOR_TARGET_DEVICE, .transaction_number = 3, .end_transaction = true},
+         .nr_multi_rtt_provide_capabilities = &rtt},
+        // Multi-RTT with all the OPTIONAL elements, and DL-TDOA
+        {.header = {.initiator = LPP_INITIATOR_TARGET_DEVICE, .transaction_number = 4, .end_transaction = true},
+         .nr_dl_tdoa_provide_capabilities = &caps_all,
+         .nr_multi_rtt_provide_capabilities = &rtt_all},
         // without capabilities
         {.header = {.initiator = LPP_INITIATOR_TARGET_DEVICE, .transaction_number = 0}},
     };
@@ -218,6 +286,8 @@ static void test_lpp_provide_capabilities(void)
     }
     free_lpp_nr_dl_tdoa_provide_capabilities(&caps);
     free_lpp_nr_dl_tdoa_provide_capabilities(&caps_all);
+    free_lpp_nr_multi_rtt_provide_capabilities(&rtt);
+    free_lpp_nr_multi_rtt_provide_capabilities(&rtt_all);
   }
   printf("%s() successful\n", __func__);
 }

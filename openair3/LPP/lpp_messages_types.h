@@ -174,6 +174,48 @@ typedef enum lpp_max_num_of_dl_prs_res_processed_per_slot_e {
   LPP_MAX_NUM_OF_DL_PRS_RES_PROCESSED_PER_SLOT_N64
 } lpp_max_num_of_dl_prs_res_processed_per_slot_pr;
 
+typedef enum lpp_max_number_path_loss_estimate_per_serving_e {
+  LPP_MAX_NUMBER_PATH_LOSS_ESTIMATE_PER_SERVING_N1,
+  LPP_MAX_NUMBER_PATH_LOSS_ESTIMATE_PER_SERVING_N4,
+  LPP_MAX_NUMBER_PATH_LOSS_ESTIMATE_PER_SERVING_N8,
+  LPP_MAX_NUMBER_PATH_LOSS_ESTIMATE_PER_SERVING_N16
+} lpp_max_number_path_loss_estimate_per_serving_pr;
+
+typedef enum lpp_max_number_srs_pos_resource_sets_per_bwp_e {
+  LPP_MAX_NUMBER_SRS_POS_RESOURCE_SETS_PER_BWP_N1,
+  LPP_MAX_NUMBER_SRS_POS_RESOURCE_SETS_PER_BWP_N2,
+  LPP_MAX_NUMBER_SRS_POS_RESOURCE_SETS_PER_BWP_N4,
+  LPP_MAX_NUMBER_SRS_POS_RESOURCE_SETS_PER_BWP_N8,
+  LPP_MAX_NUMBER_SRS_POS_RESOURCE_SETS_PER_BWP_N12,
+  LPP_MAX_NUMBER_SRS_POS_RESOURCE_SETS_PER_BWP_N16
+} lpp_max_number_srs_pos_resource_sets_per_bwp_pr;
+
+typedef enum lpp_max_number_srs_pos_resources_per_bwp_e {
+  LPP_MAX_NUMBER_SRS_POS_RESOURCES_PER_BWP_N1,
+  LPP_MAX_NUMBER_SRS_POS_RESOURCES_PER_BWP_N2,
+  LPP_MAX_NUMBER_SRS_POS_RESOURCES_PER_BWP_N4,
+  LPP_MAX_NUMBER_SRS_POS_RESOURCES_PER_BWP_N8,
+  LPP_MAX_NUMBER_SRS_POS_RESOURCES_PER_BWP_N16,
+  LPP_MAX_NUMBER_SRS_POS_RESOURCES_PER_BWP_N32,
+  LPP_MAX_NUMBER_SRS_POS_RESOURCES_PER_BWP_N64
+} lpp_max_number_srs_pos_resources_per_bwp_pr;
+
+typedef enum lpp_max_number_srs_pos_path_loss_estimate_all_serving_cells_e {
+  LPP_MAX_NUMBER_SRS_POS_PATH_LOSS_ESTIMATE_ALL_SERVING_CELLS_N1,
+  LPP_MAX_NUMBER_SRS_POS_PATH_LOSS_ESTIMATE_ALL_SERVING_CELLS_N4,
+  LPP_MAX_NUMBER_SRS_POS_PATH_LOSS_ESTIMATE_ALL_SERVING_CELLS_N8,
+  LPP_MAX_NUMBER_SRS_POS_PATH_LOSS_ESTIMATE_ALL_SERVING_CELLS_N16
+} lpp_max_number_srs_pos_path_loss_estimate_all_serving_cells_pr;
+
+typedef enum lpp_max_number_srs_pos_spatial_relations_all_serving_cells_e {
+  LPP_MAX_NUMBER_SRS_POS_SPATIAL_RELATIONS_ALL_SERVING_CELLS_N0,
+  LPP_MAX_NUMBER_SRS_POS_SPATIAL_RELATIONS_ALL_SERVING_CELLS_N1,
+  LPP_MAX_NUMBER_SRS_POS_SPATIAL_RELATIONS_ALL_SERVING_CELLS_N2,
+  LPP_MAX_NUMBER_SRS_POS_SPATIAL_RELATIONS_ALL_SERVING_CELLS_N4,
+  LPP_MAX_NUMBER_SRS_POS_SPATIAL_RELATIONS_ALL_SERVING_CELLS_N8,
+  LPP_MAX_NUMBER_SRS_POS_SPATIAL_RELATIONS_ALL_SERVING_CELLS_N16
+} lpp_max_number_srs_pos_spatial_relations_all_serving_cells_pr;
+
 /// DL-PRS-ResourcesCapabilityPerBand-r16
 typedef struct lpp_dl_prs_resources_capability_per_band_s {
   uint16_t freq_band_indicator_nr;
@@ -299,10 +341,77 @@ typedef struct lpp_nr_dl_tdoa_provide_capabilities_s {
   uint8_t *periodical_reporting;
 } lpp_nr_dl_tdoa_provide_capabilities_t;
 
+/// NR-Multi-RTT-MeasurementCapability-r16
+typedef struct lpp_nr_multi_rtt_measurement_capability_s {
+  uint8_t *max_nr_of_rx_tx_meas_fr1;
+  uint8_t *max_nr_of_rx_tx_meas_fr2;
+  bool support_of_rsrp_meas_fr1;
+  bool support_of_rsrp_meas_fr2;
+  bool srs_assoc_prs_multi_layers_fr1;
+  bool srs_assoc_prs_multi_layers_fr2;
+} lpp_nr_multi_rtt_measurement_capability_t;
+
+/// OLPC-SRS-Pos-r16
+typedef struct lpp_olpc_srs_pos_s {
+  bool olpc_srs_pos_based_on_prs_serving;
+  bool olpc_srs_pos_based_on_ssb_neigh;
+  bool olpc_srs_pos_based_on_prs_neigh;
+  lpp_max_number_path_loss_estimate_per_serving_pr *max_number_path_loss_estimate_per_serving;
+} lpp_olpc_srs_pos_t;
+
+/// SpatialRelationsSRS-Pos-r16
+typedef struct lpp_spatial_relations_srs_pos_s {
+  bool spatial_relation_srs_pos_based_on_ssb_serving;
+  bool spatial_relation_srs_pos_based_on_csi_rs_serving;
+  bool spatial_relation_srs_pos_based_on_prs_serving;
+  bool spatial_relation_srs_pos_based_on_srs;
+  bool spatial_relation_srs_pos_based_on_ssb_neigh;
+  bool spatial_relation_srs_pos_based_on_prs_neigh;
+} lpp_spatial_relations_srs_pos_t;
+
+/// SRS-CapabilityPerBand-r16
+typedef struct lpp_srs_capability_per_band_s {
+  uint16_t freq_band_indicator_nr;
+  lpp_olpc_srs_pos_t *olpc_srs_pos;
+  lpp_spatial_relations_srs_pos_t *spatial_relations_srs_pos;
+} lpp_srs_capability_per_band_t;
+
+/// SRS-PosResourcesPerBand-r16
+typedef struct lpp_srs_pos_resources_per_band_s {
+  uint16_t freq_band_indicator_nr;
+  lpp_max_number_srs_pos_resource_sets_per_bwp_pr max_number_srs_pos_resource_sets_per_bwp;
+  lpp_max_number_srs_pos_resources_per_bwp_pr max_number_srs_pos_resources_per_bwp;
+  lpp_max_number_srs_pos_resources_per_bwp_pr max_number_periodic_srs_pos_resources_per_bwp;
+  lpp_max_number_srs_pos_resources_per_bwp_pr *max_number_ap_srs_pos_resources_per_bwp;
+  lpp_max_number_srs_pos_resources_per_bwp_pr *max_number_sp_srs_pos_resources_per_bwp;
+} lpp_srs_pos_resources_per_band_t;
+
+/// NR-UL-SRS-Capability-r16
+typedef struct lpp_nr_ul_srs_capability_s {
+  uint16_t srs_capability_band_list_length;
+  lpp_srs_capability_per_band_t *srs_capability_per_band;
+  uint16_t srs_pos_resource_config_ca_band_list_length;
+  lpp_srs_pos_resources_per_band_t *srs_pos_resources_per_band;
+  lpp_max_number_srs_pos_path_loss_estimate_all_serving_cells_pr *max_number_srs_pos_path_loss_estimate_all_serving_cells;
+  lpp_max_number_srs_pos_spatial_relations_all_serving_cells_pr *max_number_srs_pos_spatial_relations_all_serving_cells;
+} lpp_nr_ul_srs_capability_t;
+
+/// NR-Multi-RTT-ProvideCapabilities-r16
+typedef struct lpp_nr_multi_rtt_provide_capabilities_s {
+  lpp_nr_dl_prs_resources_capability_t nr_multi_rtt_prs_capability;
+  lpp_nr_multi_rtt_measurement_capability_t nr_multi_rtt_measurement_capability;
+  lpp_nr_dl_prs_qcl_processing_capability_t nr_dl_prs_qcl_processing_capability;
+  lpp_nr_dl_prs_processing_capability_t nr_dl_prs_processing_capability;
+  lpp_nr_ul_srs_capability_t nr_ul_srs_capability;
+  bool additional_paths_report;
+  bool periodical_reporting;
+} lpp_nr_multi_rtt_provide_capabilities_t;
+
 /// ProvideCapabilities
 typedef struct lpp_provide_capabilities_s {
   lpp_header_t header;
   lpp_nr_dl_tdoa_provide_capabilities_t *nr_dl_tdoa_provide_capabilities;
+  lpp_nr_multi_rtt_provide_capabilities_t *nr_multi_rtt_provide_capabilities;
 } lpp_provide_capabilities_t;
 
 #endif /* LPP_MESSAGES_TYPES_H_ */

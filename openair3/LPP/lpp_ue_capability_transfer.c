@@ -56,9 +56,11 @@ int lpp_ue_handle_request_capabilities(lpp_ue_info_t *info, const LPP_LPP_Messag
                                                    .sequence_number = &sequence_number,
                                                    .ack_indicator = req.header.ack_requested ? req.header.sequence_number : NULL}};
 
-  // Only the NR DL-TDOA method is supported
+  // Only NR DL-TDOA and NR Multi-RTT methods are supported
   if (req.nr_dl_tdoa)
     provide.nr_dl_tdoa_provide_capabilities = info->dl_tdoa;
+  if (req.nr_multi_rtt)
+    provide.nr_multi_rtt_provide_capabilities = info->multi_rtt;
   LPP_LPP_Message_t response = encode_lpp_provide_capabilities(&provide);
   free_lpp_request_capabilities(&req);
 
@@ -249,6 +251,101 @@ static LPP_NR_DL_TDOA_ProvideCapabilities_r16_t encode_nr_dl_tdoa_provide_capabi
   return out;
 }
 
+static LPP_NR_Multi_RTT_MeasurementCapability_r16_t encode_nr_multi_rtt_measurement_capability(
+    const lpp_nr_multi_rtt_measurement_capability_t *in)
+{
+  LPP_NR_Multi_RTT_MeasurementCapability_r16_t out = {0};
+  if (in->max_nr_of_rx_tx_meas_fr1)
+    asn1cCallocOne(out.maxNrOfRx_TX_MeasFR1_r16, *in->max_nr_of_rx_tx_meas_fr1);
+  if (in->max_nr_of_rx_tx_meas_fr2)
+    asn1cCallocOne(out.maxNrOfRx_TX_MeasFR2_r16, *in->max_nr_of_rx_tx_meas_fr2);
+  if (in->support_of_rsrp_meas_fr1)
+    asn1cCallocOne(out.supportOfRSRP_MeasFR1_r16, 0);
+  if (in->support_of_rsrp_meas_fr2)
+    asn1cCallocOne(out.supportOfRSRP_MeasFR2_r16, 0);
+  if (in->srs_assoc_prs_multi_layers_fr1)
+    asn1cCallocOne(out.srs_AssocPRS_MultiLayersFR1_r16, 0);
+  if (in->srs_assoc_prs_multi_layers_fr2)
+    asn1cCallocOne(out.srs_AssocPRS_MultiLayersFR2_r16, 0);
+  return out;
+}
+
+static LPP_NR_UL_SRS_Capability_r16_t encode_nr_ul_srs_capability(const lpp_nr_ul_srs_capability_t *in)
+{
+  LPP_NR_UL_SRS_Capability_r16_t out = {0};
+  for (int i = 0; i < in->srs_capability_band_list_length; i++) {
+    const lpp_srs_capability_per_band_t *b = &in->srs_capability_per_band[i];
+    asn1cSequenceAdd(out.srs_CapabilityBandList_r16.list, LPP_SRS_CapabilityPerBand_r16_t, band);
+    band->freqBandIndicatorNR_r16 = b->freq_band_indicator_nr;
+    if (b->olpc_srs_pos) {
+      const lpp_olpc_srs_pos_t *o = b->olpc_srs_pos;
+      asn1cCalloc(band->olpc_SRS_Pos_r16, olpc);
+      if (o->olpc_srs_pos_based_on_prs_serving)
+        asn1cCallocOne(olpc->olpc_SRS_PosBasedOnPRS_Serving_r16, 0);
+      if (o->olpc_srs_pos_based_on_ssb_neigh)
+        asn1cCallocOne(olpc->olpc_SRS_PosBasedOnSSB_Neigh_r16, 0);
+      if (o->olpc_srs_pos_based_on_prs_neigh)
+        asn1cCallocOne(olpc->olpc_SRS_PosBasedOnPRS_Neigh_r16, 0);
+      if (o->max_number_path_loss_estimate_per_serving)
+        asn1cCallocOne(olpc->maxNumberPathLossEstimatePerServing_r16, *o->max_number_path_loss_estimate_per_serving);
+    }
+    if (b->spatial_relations_srs_pos) {
+      const lpp_spatial_relations_srs_pos_t *r = b->spatial_relations_srs_pos;
+      asn1cCalloc(band->spatialRelationsSRS_Pos_r16, rel);
+      if (r->spatial_relation_srs_pos_based_on_ssb_serving)
+        asn1cCallocOne(rel->spatialRelation_SRS_PosBasedOnSSB_Serving_r16, 0);
+      if (r->spatial_relation_srs_pos_based_on_csi_rs_serving)
+        asn1cCallocOne(rel->spatialRelation_SRS_PosBasedOnCSI_RS_Serving_r16, 0);
+      if (r->spatial_relation_srs_pos_based_on_prs_serving)
+        asn1cCallocOne(rel->spatialRelation_SRS_PosBasedOnPRS_Serving_r16, 0);
+      if (r->spatial_relation_srs_pos_based_on_srs)
+        asn1cCallocOne(rel->spatialRelation_SRS_PosBasedOnSRS_r16, 0);
+      if (r->spatial_relation_srs_pos_based_on_ssb_neigh)
+        asn1cCallocOne(rel->spatialRelation_SRS_PosBasedOnSSB_Neigh_r16, 0);
+      if (r->spatial_relation_srs_pos_based_on_prs_neigh)
+        asn1cCallocOne(rel->spatialRelation_SRS_PosBasedOnPRS_Neigh_r16, 0);
+    }
+  }
+  if (in->srs_pos_resource_config_ca_band_list_length > 0) {
+    asn1cCalloc(out.srs_PosResourceConfigCA_BandList_r16, ca_list);
+    for (int i = 0; i < in->srs_pos_resource_config_ca_band_list_length; i++) {
+      const lpp_srs_pos_resources_per_band_t *b = &in->srs_pos_resources_per_band[i];
+      asn1cSequenceAdd(ca_list->list, LPP_SRS_PosResourcesPerBand_r16_t, band);
+      band->freqBandIndicatorNR_r16 = b->freq_band_indicator_nr;
+      band->maxNumberSRS_PosResourceSetsPerBWP_r16 = b->max_number_srs_pos_resource_sets_per_bwp;
+      band->maxNumberSRS_PosResourcesPerBWP_r16 = b->max_number_srs_pos_resources_per_bwp;
+      band->maxNumberPeriodicSRS_PosResourcesPerBWP_r16 = b->max_number_periodic_srs_pos_resources_per_bwp;
+      if (b->max_number_ap_srs_pos_resources_per_bwp)
+        asn1cCallocOne(band->maxNumberAP_SRS_PosResourcesPerBWP_r16, *b->max_number_ap_srs_pos_resources_per_bwp);
+      if (b->max_number_sp_srs_pos_resources_per_bwp)
+        asn1cCallocOne(band->maxNumberSP_SRS_PosResourcesPerBWP_r16, *b->max_number_sp_srs_pos_resources_per_bwp);
+    }
+  }
+  if (in->max_number_srs_pos_path_loss_estimate_all_serving_cells)
+    asn1cCallocOne(out.maxNumberSRS_PosPathLossEstimateAllServingCells_r16,
+                   *in->max_number_srs_pos_path_loss_estimate_all_serving_cells);
+  if (in->max_number_srs_pos_spatial_relations_all_serving_cells)
+    asn1cCallocOne(out.maxNumberSRS_PosSpatialRelationsAllServingCells_r16,
+                   *in->max_number_srs_pos_spatial_relations_all_serving_cells);
+  return out;
+}
+
+static LPP_NR_Multi_RTT_ProvideCapabilities_r16_t encode_nr_multi_rtt_provide_capabilities(
+    const lpp_nr_multi_rtt_provide_capabilities_t *in)
+{
+  LPP_NR_Multi_RTT_ProvideCapabilities_r16_t out = {0};
+  out.nr_Multi_RTT_PRS_Capability_r16 = encode_nr_dl_prs_resources_capability(&in->nr_multi_rtt_prs_capability);
+  out.nr_Multi_RTT_MeasurementCapability_r16 = encode_nr_multi_rtt_measurement_capability(&in->nr_multi_rtt_measurement_capability);
+  out.nr_DL_PRS_QCL_ProcessingCapability_r16 = encode_nr_dl_prs_qcl_processing_capability(&in->nr_dl_prs_qcl_processing_capability);
+  out.nr_DL_PRS_ProcessingCapability_r16 = encode_nr_dl_prs_processing_capability(&in->nr_dl_prs_processing_capability);
+  out.nr_UL_SRS_Capability_r16 = encode_nr_ul_srs_capability(&in->nr_ul_srs_capability);
+  if (in->additional_paths_report)
+    asn1cCallocOne(out.additionalPathsReport_r16, 0);
+  if (in->periodical_reporting)
+    asn1cCallocOne(out.periodicalReporting_r16, 0);
+  return out;
+}
+
 // the extension holding the NR methods is only present with at least one method
 static struct LPP_ProvideCapabilities_r9_IEs__ext2 *get_ext2(LPP_ProvideCapabilities_r9_IEs_t *ies)
 {
@@ -266,11 +363,16 @@ LPP_LPP_Message_t encode_lpp_provide_capabilities(const lpp_provide_capabilities
   asn1cCalloc(provide->criticalExtensions.choice.c1, crit);
   crit->present = LPP_ProvideCapabilities__criticalExtensions__c1_PR_provideCapabilities_r9;
   asn1cCalloc(crit->choice.provideCapabilities_r9, ies);
-  // Only the NR DL-TDOA method OPTIONAL element is supported
+  // Only the NR DL-TDOA and NR Multi-RTT method OPTIONAL elements are supported
   if (in->nr_dl_tdoa_provide_capabilities) {
     struct LPP_ProvideCapabilities_r9_IEs__ext2 *ext2 = get_ext2(ies);
     ext2->nr_DL_TDOA_ProvideCapabilities_r16 = calloc_or_fail(1, sizeof(*ext2->nr_DL_TDOA_ProvideCapabilities_r16));
     *ext2->nr_DL_TDOA_ProvideCapabilities_r16 = encode_nr_dl_tdoa_provide_capabilities(in->nr_dl_tdoa_provide_capabilities);
+  }
+  if (in->nr_multi_rtt_provide_capabilities) {
+    struct LPP_ProvideCapabilities_r9_IEs__ext2 *ext2 = get_ext2(ies);
+    ext2->nr_Multi_RTT_ProvideCapabilities_r16 = calloc_or_fail(1, sizeof(*ext2->nr_Multi_RTT_ProvideCapabilities_r16));
+    *ext2->nr_Multi_RTT_ProvideCapabilities_r16 = encode_nr_multi_rtt_provide_capabilities(in->nr_multi_rtt_provide_capabilities);
   }
   return out;
 }
@@ -305,6 +407,32 @@ void free_lpp_nr_dl_tdoa_provide_capabilities(lpp_nr_dl_tdoa_provide_capabilitie
   free(c->periodical_reporting);
 }
 
+void free_lpp_nr_multi_rtt_provide_capabilities(lpp_nr_multi_rtt_provide_capabilities_t *c)
+{
+  DevAssert(c != NULL);
+  free_nr_dl_prs_resources_capability(&c->nr_multi_rtt_prs_capability);
+  free(c->nr_multi_rtt_measurement_capability.max_nr_of_rx_tx_meas_fr1);
+  free(c->nr_multi_rtt_measurement_capability.max_nr_of_rx_tx_meas_fr2);
+  free(c->nr_dl_prs_qcl_processing_capability.dl_prs_qcl_processing_capability_per_band);
+  free_nr_dl_prs_processing_capability(&c->nr_dl_prs_processing_capability);
+  lpp_nr_ul_srs_capability_t *srs = &c->nr_ul_srs_capability;
+  for (int i = 0; i < srs->srs_capability_band_list_length; i++) {
+    lpp_srs_capability_per_band_t *b = &srs->srs_capability_per_band[i];
+    if (b->olpc_srs_pos)
+      free(b->olpc_srs_pos->max_number_path_loss_estimate_per_serving);
+    free(b->olpc_srs_pos);
+    free(b->spatial_relations_srs_pos);
+  }
+  free(srs->srs_capability_per_band);
+  for (int i = 0; i < srs->srs_pos_resource_config_ca_band_list_length; i++) {
+    free(srs->srs_pos_resources_per_band[i].max_number_ap_srs_pos_resources_per_bwp);
+    free(srs->srs_pos_resources_per_band[i].max_number_sp_srs_pos_resources_per_bwp);
+  }
+  free(srs->srs_pos_resources_per_band);
+  free(srs->max_number_srs_pos_path_loss_estimate_all_serving_cells);
+  free(srs->max_number_srs_pos_spatial_relations_all_serving_cells);
+}
+
 void free_lpp_provide_capabilities(lpp_provide_capabilities_t *msg)
 {
   DevAssert(msg != NULL);
@@ -312,6 +440,10 @@ void free_lpp_provide_capabilities(lpp_provide_capabilities_t *msg)
   if (msg->nr_dl_tdoa_provide_capabilities) {
     free_lpp_nr_dl_tdoa_provide_capabilities(msg->nr_dl_tdoa_provide_capabilities);
     free(msg->nr_dl_tdoa_provide_capabilities);
+  }
+  if (msg->nr_multi_rtt_provide_capabilities) {
+    free_lpp_nr_multi_rtt_provide_capabilities(msg->nr_multi_rtt_provide_capabilities);
+    free(msg->nr_multi_rtt_provide_capabilities);
   }
 }
 
@@ -482,6 +614,107 @@ static bool decode_nr_dl_tdoa_provide_capabilities(const LPP_NR_DL_TDOA_ProvideC
   return true;
 }
 
+static bool decode_nr_multi_rtt_measurement_capability(const LPP_NR_Multi_RTT_MeasurementCapability_r16_t *in,
+                                                       lpp_nr_multi_rtt_measurement_capability_t *out)
+{
+  _LPP_DECODE_OPTIONAL(in->maxNrOfRx_TX_MeasFR1_r16, 1, 4, out->max_nr_of_rx_tx_meas_fr1);
+  _LPP_DECODE_OPTIONAL(in->maxNrOfRx_TX_MeasFR2_r16, 1, 4, out->max_nr_of_rx_tx_meas_fr2);
+  out->support_of_rsrp_meas_fr1 = in->supportOfRSRP_MeasFR1_r16 != NULL;
+  out->support_of_rsrp_meas_fr2 = in->supportOfRSRP_MeasFR2_r16 != NULL;
+  out->srs_assoc_prs_multi_layers_fr1 = in->srs_AssocPRS_MultiLayersFR1_r16 != NULL;
+  out->srs_assoc_prs_multi_layers_fr2 = in->srs_AssocPRS_MultiLayersFR2_r16 != NULL;
+  return true;
+}
+
+static bool decode_nr_ul_srs_capability(const LPP_NR_UL_SRS_Capability_r16_t *in, lpp_nr_ul_srs_capability_t *out)
+{
+  out->srs_capability_band_list_length = in->srs_CapabilityBandList_r16.list.count;
+  out->srs_capability_per_band = calloc_or_fail(out->srs_capability_band_list_length, sizeof(*out->srs_capability_per_band));
+  for (int i = 0; i < out->srs_capability_band_list_length; i++) {
+    const LPP_SRS_CapabilityPerBand_r16_t *b = in->srs_CapabilityBandList_r16.list.array[i];
+    lpp_srs_capability_per_band_t *ob = &out->srs_capability_per_band[i];
+    ob->freq_band_indicator_nr = b->freqBandIndicatorNR_r16;
+    if (b->olpc_SRS_Pos_r16) {
+      const LPP_OLPC_SRS_Pos_r16_t *o = b->olpc_SRS_Pos_r16;
+      ob->olpc_srs_pos = calloc_or_fail(1, sizeof(*ob->olpc_srs_pos));
+      ob->olpc_srs_pos->olpc_srs_pos_based_on_prs_serving = o->olpc_SRS_PosBasedOnPRS_Serving_r16 != NULL;
+      ob->olpc_srs_pos->olpc_srs_pos_based_on_ssb_neigh = o->olpc_SRS_PosBasedOnSSB_Neigh_r16 != NULL;
+      ob->olpc_srs_pos->olpc_srs_pos_based_on_prs_neigh = o->olpc_SRS_PosBasedOnPRS_Neigh_r16 != NULL;
+      _LPP_DECODE_OPTIONAL(o->maxNumberPathLossEstimatePerServing_r16,
+                           0,
+                           LPP_MAX_NUMBER_PATH_LOSS_ESTIMATE_PER_SERVING_N16,
+                           ob->olpc_srs_pos->max_number_path_loss_estimate_per_serving);
+    }
+    if (b->spatialRelationsSRS_Pos_r16) {
+      const LPP_SpatialRelationsSRS_Pos_r16_t *r = b->spatialRelationsSRS_Pos_r16;
+      ob->spatial_relations_srs_pos = calloc_or_fail(1, sizeof(*ob->spatial_relations_srs_pos));
+      lpp_spatial_relations_srs_pos_t *orel = ob->spatial_relations_srs_pos;
+      orel->spatial_relation_srs_pos_based_on_ssb_serving = r->spatialRelation_SRS_PosBasedOnSSB_Serving_r16 != NULL;
+      orel->spatial_relation_srs_pos_based_on_csi_rs_serving = r->spatialRelation_SRS_PosBasedOnCSI_RS_Serving_r16 != NULL;
+      orel->spatial_relation_srs_pos_based_on_prs_serving = r->spatialRelation_SRS_PosBasedOnPRS_Serving_r16 != NULL;
+      orel->spatial_relation_srs_pos_based_on_srs = r->spatialRelation_SRS_PosBasedOnSRS_r16 != NULL;
+      orel->spatial_relation_srs_pos_based_on_ssb_neigh = r->spatialRelation_SRS_PosBasedOnSSB_Neigh_r16 != NULL;
+      orel->spatial_relation_srs_pos_based_on_prs_neigh = r->spatialRelation_SRS_PosBasedOnPRS_Neigh_r16 != NULL;
+    }
+  }
+  if (in->srs_PosResourceConfigCA_BandList_r16) {
+    const struct LPP_NR_UL_SRS_Capability_r16__srs_PosResourceConfigCA_BandList_r16 *ca_list =
+        in->srs_PosResourceConfigCA_BandList_r16;
+    out->srs_pos_resource_config_ca_band_list_length = ca_list->list.count;
+    out->srs_pos_resources_per_band = calloc_or_fail(ca_list->list.count, sizeof(*out->srs_pos_resources_per_band));
+    for (int i = 0; i < ca_list->list.count; i++) {
+      const LPP_SRS_PosResourcesPerBand_r16_t *b = ca_list->list.array[i];
+      lpp_srs_pos_resources_per_band_t *ob = &out->srs_pos_resources_per_band[i];
+      AssertError(b->maxNumberSRS_PosResourceSetsPerBWP_r16 <= LPP_MAX_NUMBER_SRS_POS_RESOURCE_SETS_PER_BWP_N16
+                      && b->maxNumberSRS_PosResourcesPerBWP_r16 <= LPP_MAX_NUMBER_SRS_POS_RESOURCES_PER_BWP_N64
+                      && b->maxNumberPeriodicSRS_PosResourcesPerBWP_r16 <= LPP_MAX_NUMBER_SRS_POS_RESOURCES_PER_BWP_N64,
+                  return false,
+                  "unsupported SRS-PosResourcesPerBand");
+      ob->freq_band_indicator_nr = b->freqBandIndicatorNR_r16;
+      ob->max_number_srs_pos_resource_sets_per_bwp = b->maxNumberSRS_PosResourceSetsPerBWP_r16;
+      ob->max_number_srs_pos_resources_per_bwp = b->maxNumberSRS_PosResourcesPerBWP_r16;
+      ob->max_number_periodic_srs_pos_resources_per_bwp = b->maxNumberPeriodicSRS_PosResourcesPerBWP_r16;
+      _LPP_DECODE_OPTIONAL(b->maxNumberAP_SRS_PosResourcesPerBWP_r16,
+                           0,
+                           LPP_MAX_NUMBER_SRS_POS_RESOURCES_PER_BWP_N64,
+                           ob->max_number_ap_srs_pos_resources_per_bwp);
+      _LPP_DECODE_OPTIONAL(b->maxNumberSP_SRS_PosResourcesPerBWP_r16,
+                           0,
+                           LPP_MAX_NUMBER_SRS_POS_RESOURCES_PER_BWP_N64,
+                           ob->max_number_sp_srs_pos_resources_per_bwp);
+    }
+  }
+  _LPP_DECODE_OPTIONAL(in->maxNumberSRS_PosPathLossEstimateAllServingCells_r16,
+                       0,
+                       LPP_MAX_NUMBER_SRS_POS_PATH_LOSS_ESTIMATE_ALL_SERVING_CELLS_N16,
+                       out->max_number_srs_pos_path_loss_estimate_all_serving_cells);
+  _LPP_DECODE_OPTIONAL(in->maxNumberSRS_PosSpatialRelationsAllServingCells_r16,
+                       0,
+                       LPP_MAX_NUMBER_SRS_POS_SPATIAL_RELATIONS_ALL_SERVING_CELLS_N16,
+                       out->max_number_srs_pos_spatial_relations_all_serving_cells);
+  return true;
+}
+
+static bool decode_nr_multi_rtt_provide_capabilities(const LPP_NR_Multi_RTT_ProvideCapabilities_r16_t *in,
+                                                     lpp_nr_multi_rtt_provide_capabilities_t *out)
+{
+  if (!decode_nr_dl_prs_resources_capability(&in->nr_Multi_RTT_PRS_Capability_r16, &out->nr_multi_rtt_prs_capability))
+    return false;
+  if (!decode_nr_multi_rtt_measurement_capability(&in->nr_Multi_RTT_MeasurementCapability_r16,
+                                                  &out->nr_multi_rtt_measurement_capability))
+    return false;
+  if (!decode_nr_dl_prs_qcl_processing_capability(&in->nr_DL_PRS_QCL_ProcessingCapability_r16,
+                                                  &out->nr_dl_prs_qcl_processing_capability))
+    return false;
+  if (!decode_nr_dl_prs_processing_capability(&in->nr_DL_PRS_ProcessingCapability_r16, &out->nr_dl_prs_processing_capability))
+    return false;
+  if (!decode_nr_ul_srs_capability(&in->nr_UL_SRS_Capability_r16, &out->nr_ul_srs_capability))
+    return false;
+  out->additional_paths_report = in->additionalPathsReport_r16 != NULL;
+  out->periodical_reporting = in->periodicalReporting_r16 != NULL;
+  return true;
+}
+
 int decode_lpp_provide_capabilities(lpp_provide_capabilities_t *out, const LPP_LPP_Message_t *pdu)
 {
   DevAssert(out != NULL);
@@ -503,6 +736,14 @@ int decode_lpp_provide_capabilities(lpp_provide_capabilities_t *out, const LPP_L
     out->nr_dl_tdoa_provide_capabilities = calloc_or_fail(1, sizeof(*out->nr_dl_tdoa_provide_capabilities));
     if (!decode_nr_dl_tdoa_provide_capabilities(ies->ext2->nr_DL_TDOA_ProvideCapabilities_r16,
                                                 out->nr_dl_tdoa_provide_capabilities)) {
+      free_lpp_provide_capabilities(out);
+      return -1;
+    }
+  }
+  if (ies->ext2->nr_Multi_RTT_ProvideCapabilities_r16 != NULL) {
+    out->nr_multi_rtt_provide_capabilities = calloc_or_fail(1, sizeof(*out->nr_multi_rtt_provide_capabilities));
+    if (!decode_nr_multi_rtt_provide_capabilities(ies->ext2->nr_Multi_RTT_ProvideCapabilities_r16,
+                                                  out->nr_multi_rtt_provide_capabilities)) {
       free_lpp_provide_capabilities(out);
       return -1;
     }
@@ -634,11 +875,82 @@ static bool eq_nr_dl_tdoa_provide_capabilities(const lpp_nr_dl_tdoa_provide_capa
   return true;
 }
 
+static bool eq_nr_multi_rtt_provide_capabilities(const lpp_nr_multi_rtt_provide_capabilities_t *x,
+                                                 const lpp_nr_multi_rtt_provide_capabilities_t *y)
+{
+  if (!eq_nr_dl_prs_resources_capability(&x->nr_multi_rtt_prs_capability, &y->nr_multi_rtt_prs_capability))
+    return false;
+
+  const lpp_nr_multi_rtt_measurement_capability_t *mx = &x->nr_multi_rtt_measurement_capability;
+  const lpp_nr_multi_rtt_measurement_capability_t *my = &y->nr_multi_rtt_measurement_capability;
+  _EQ_CHECK_OPTIONAL_IE(mx, my, max_nr_of_rx_tx_meas_fr1, _EQ_CHECK_INT);
+  _EQ_CHECK_OPTIONAL_IE(mx, my, max_nr_of_rx_tx_meas_fr2, _EQ_CHECK_INT);
+  _EQ_CHECK_INT(mx->support_of_rsrp_meas_fr1, my->support_of_rsrp_meas_fr1);
+  _EQ_CHECK_INT(mx->support_of_rsrp_meas_fr2, my->support_of_rsrp_meas_fr2);
+  _EQ_CHECK_INT(mx->srs_assoc_prs_multi_layers_fr1, my->srs_assoc_prs_multi_layers_fr1);
+  _EQ_CHECK_INT(mx->srs_assoc_prs_multi_layers_fr2, my->srs_assoc_prs_multi_layers_fr2);
+
+  if (!eq_nr_dl_prs_qcl_processing_capability(&x->nr_dl_prs_qcl_processing_capability, &y->nr_dl_prs_qcl_processing_capability))
+    return false;
+  if (!eq_nr_dl_prs_processing_capability(&x->nr_dl_prs_processing_capability, &y->nr_dl_prs_processing_capability))
+    return false;
+
+  const lpp_nr_ul_srs_capability_t *sx = &x->nr_ul_srs_capability;
+  const lpp_nr_ul_srs_capability_t *sy = &y->nr_ul_srs_capability;
+  _EQ_CHECK_INT(sx->srs_capability_band_list_length, sy->srs_capability_band_list_length);
+  for (int i = 0; i < sx->srs_capability_band_list_length; i++) {
+    const lpp_srs_capability_per_band_t *a = &sx->srs_capability_per_band[i];
+    const lpp_srs_capability_per_band_t *b = &sy->srs_capability_per_band[i];
+    _EQ_CHECK_INT(a->freq_band_indicator_nr, b->freq_band_indicator_nr);
+    _EQ_CHECK_OPTIONAL_PTR(a, b, olpc_srs_pos);
+    if (a->olpc_srs_pos) {
+      const lpp_olpc_srs_pos_t *oa = a->olpc_srs_pos;
+      const lpp_olpc_srs_pos_t *ob = b->olpc_srs_pos;
+      _EQ_CHECK_INT(oa->olpc_srs_pos_based_on_prs_serving, ob->olpc_srs_pos_based_on_prs_serving);
+      _EQ_CHECK_INT(oa->olpc_srs_pos_based_on_ssb_neigh, ob->olpc_srs_pos_based_on_ssb_neigh);
+      _EQ_CHECK_INT(oa->olpc_srs_pos_based_on_prs_neigh, ob->olpc_srs_pos_based_on_prs_neigh);
+      _EQ_CHECK_OPTIONAL_IE(oa, ob, max_number_path_loss_estimate_per_serving, _EQ_CHECK_INT);
+    }
+    _EQ_CHECK_OPTIONAL_PTR(a, b, spatial_relations_srs_pos);
+    if (a->spatial_relations_srs_pos) {
+      const lpp_spatial_relations_srs_pos_t *ra = a->spatial_relations_srs_pos;
+      const lpp_spatial_relations_srs_pos_t *rb = b->spatial_relations_srs_pos;
+      _EQ_CHECK_INT(ra->spatial_relation_srs_pos_based_on_ssb_serving, rb->spatial_relation_srs_pos_based_on_ssb_serving);
+      _EQ_CHECK_INT(ra->spatial_relation_srs_pos_based_on_csi_rs_serving, rb->spatial_relation_srs_pos_based_on_csi_rs_serving);
+      _EQ_CHECK_INT(ra->spatial_relation_srs_pos_based_on_prs_serving, rb->spatial_relation_srs_pos_based_on_prs_serving);
+      _EQ_CHECK_INT(ra->spatial_relation_srs_pos_based_on_srs, rb->spatial_relation_srs_pos_based_on_srs);
+      _EQ_CHECK_INT(ra->spatial_relation_srs_pos_based_on_ssb_neigh, rb->spatial_relation_srs_pos_based_on_ssb_neigh);
+      _EQ_CHECK_INT(ra->spatial_relation_srs_pos_based_on_prs_neigh, rb->spatial_relation_srs_pos_based_on_prs_neigh);
+    }
+  }
+  _EQ_CHECK_INT(sx->srs_pos_resource_config_ca_band_list_length, sy->srs_pos_resource_config_ca_band_list_length);
+  for (int i = 0; i < sx->srs_pos_resource_config_ca_band_list_length; i++) {
+    const lpp_srs_pos_resources_per_band_t *a = &sx->srs_pos_resources_per_band[i];
+    const lpp_srs_pos_resources_per_band_t *b = &sy->srs_pos_resources_per_band[i];
+    _EQ_CHECK_INT(a->freq_band_indicator_nr, b->freq_band_indicator_nr);
+    _EQ_CHECK_INT(a->max_number_srs_pos_resource_sets_per_bwp, b->max_number_srs_pos_resource_sets_per_bwp);
+    _EQ_CHECK_INT(a->max_number_srs_pos_resources_per_bwp, b->max_number_srs_pos_resources_per_bwp);
+    _EQ_CHECK_INT(a->max_number_periodic_srs_pos_resources_per_bwp, b->max_number_periodic_srs_pos_resources_per_bwp);
+    _EQ_CHECK_OPTIONAL_IE(a, b, max_number_ap_srs_pos_resources_per_bwp, _EQ_CHECK_INT);
+    _EQ_CHECK_OPTIONAL_IE(a, b, max_number_sp_srs_pos_resources_per_bwp, _EQ_CHECK_INT);
+  }
+  _EQ_CHECK_OPTIONAL_IE(sx, sy, max_number_srs_pos_path_loss_estimate_all_serving_cells, _EQ_CHECK_INT);
+  _EQ_CHECK_OPTIONAL_IE(sx, sy, max_number_srs_pos_spatial_relations_all_serving_cells, _EQ_CHECK_INT);
+
+  _EQ_CHECK_INT(x->additional_paths_report, y->additional_paths_report);
+  _EQ_CHECK_INT(x->periodical_reporting, y->periodical_reporting);
+  return true;
+}
+
 bool eq_lpp_provide_capabilities(const lpp_provide_capabilities_t *a, const lpp_provide_capabilities_t *b)
 {
   _EQ_CHECK_OPTIONAL_PTR(a, b, nr_dl_tdoa_provide_capabilities);
   if (a->nr_dl_tdoa_provide_capabilities
       && !eq_nr_dl_tdoa_provide_capabilities(a->nr_dl_tdoa_provide_capabilities, b->nr_dl_tdoa_provide_capabilities))
+    return false;
+  _EQ_CHECK_OPTIONAL_PTR(a, b, nr_multi_rtt_provide_capabilities);
+  if (a->nr_multi_rtt_provide_capabilities
+      && !eq_nr_multi_rtt_provide_capabilities(a->nr_multi_rtt_provide_capabilities, b->nr_multi_rtt_provide_capabilities))
     return false;
   return eq_lpp_header(&a->header, &b->header);
 }
