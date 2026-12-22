@@ -1,0 +1,18 @@
+/*
+ * SPDX-License-Identifier: LicenseRef-CSSL-1.0
+ */
+
+#ifndef LPP_UE_CAPABILITY_TRANSFER_H_
+#define LPP_UE_CAPABILITY_TRANSFER_H_
+
+#include "lpp_common.h"
+
+int lpp_ue_handle_request_capabilities(lpp_ue_info_t *info, const LPP_LPP_Message_t *pdu);
+int decode_lpp_request_capabilities(lpp_request_capabilities_t *out, const LPP_LPP_Message_t *pdu);
+void free_lpp_request_capabilities(lpp_request_capabilities_t *msg);
+#ifdef ENABLE_TESTS
+LPP_LPP_Message_t encode_lpp_request_capabilities(const lpp_request_capabilities_t *in);
+bool eq_lpp_request_capabilities(const lpp_request_capabilities_t *a, const lpp_request_capabilities_t *b);
+#endif
+
+#endif /* LPP_UE_CAPABILITY_TRANSFER_H_ */
