@@ -27,5 +27,15 @@
 #include "LPP_SRS-PosResourcesPerBand-r16.h"
 #include "LPP_OLPC-SRS-Pos-r16.h"
 #include "LPP_SpatialRelationsSRS-Pos-r16.h"
+#include "LPP_RequestLocationInformation-r9-IEs.h"
+#include "LPP_RequestLocationInformation.h"
+#include "LPP_CommonIEsRequestLocationInformation.h"
+#include "LPP_TriggeredReportingCriteria.h"
+#include "LPP_PeriodicalReportingCriteria.h"
+#include "LPP_QoS.h"
+#include "LPP_HorizontalAccuracy.h"
+#include "LPP_ResponseTime.h"
+#include "LPP_NR-DL-TDOA-RequestLocationInformation-r16.h"
+#include "LPP_NR-DL-TDOA-ReportConfig-r16.h"
 
 #endif /* LPP_INCLUDES_H_ */

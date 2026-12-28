@@ -10,6 +10,7 @@
 #include "lpp_ue_capability_transfer.h"
 #include "lpp_ue_decoder.h"
 #include "lpp_ue_encoder.h"
+#include "lpp_ue_location_information_transfer.h"
 
 /** @brief Test LPP Request Capabilities enc/dec; decoding must fail on a truncated message */
 static void test_lpp_request_capabilities(void)
@@ -292,10 +293,84 @@ static void test_lpp_provide_capabilities(void)
   printf("%s() successful\n", __func__);
 }
 
+/** @brief Test LPP Request Location Information enc/dec; decoding must fail on a truncated message */
+static void test_lpp_request_location_information(void)
+{
+  const lpp_header_t header = {.initiator = LPP_INITIATOR_LOCATION_SERVER, .transaction_number = 5};
+  lpp_common_ies_request_location_information_t common_min = {.location_information_type =
+                                                                  LPP_LOCATION_INFORMATION_TYPE_LOCATION_MEASUREMENTS_REQUIRED};
+  // the reporting amount has the default value, which is not encoded
+  lpp_common_ies_request_location_information_t common_default_amount = {
+      .location_information_type = LPP_LOCATION_INFORMATION_TYPE_LOCATION_ESTIMATE_REQUIRED,
+      .periodical_reporting = &(lpp_periodical_reporting_criteria_t){.reporting_amount = LPP_REPORTING_AMOUNT_RA_INFINITY,
+                                                                     .reporting_interval = LPP_REPORTING_INTERVAL_RI0_25},
+      .qos = &(lpp_qos_t){0}};
+  lpp_common_ies_request_location_information_t common_all = {
+      .location_information_type = LPP_LOCATION_INFORMATION_TYPE_LOCATION_ESTIMATE_PREFERRED,
+      .triggered_reporting = &(lpp_triggered_reporting_criteria_t){.cell_change = true, .reporting_duration = 255},
+      .periodical_reporting = &(lpp_periodical_reporting_criteria_t){.reporting_amount = LPP_REPORTING_AMOUNT_RA16,
+                                                                     .reporting_interval = LPP_REPORTING_INTERVAL_RI64},
+      .qos = &(lpp_qos_t){.horizontal_accuracy = &(lpp_horizontal_accuracy_t){.accuracy = 127, .confidence = 100},
+                          .vertical_coordinate_request = true,
+                          .response_time = &(uint8_t){128},
+                          .velocity_request = true},
+      .environment = &(lpp_environment_pr){LPP_ENVIRONMENT_MIXED_AREA}};
+  lpp_nr_dl_tdoa_request_location_information_t tdoa_min = {0};
+  lpp_nr_dl_tdoa_request_location_information_t tdoa_all = {
+      .nr_dl_prs_rstd_measurement_info_request = true,
+      .prs_rsrp_requested = true,
+      .nr_assistance_availability = true,
+      .report_config = &(lpp_nr_dl_tdoa_report_config_t){.max_dl_prs_rstd_measurements_per_trp_pair = &(uint8_t){4},
+                                                         .timing_reporting_granularity_factor = &(uint8_t){5}},
+      .additional_paths_requested = true};
+  lpp_nr_dl_tdoa_request_location_information_t tdoa_empty_config = {.report_config = &(lpp_nr_dl_tdoa_report_config_t){0}};
+  lpp_nr_dl_tdoa_request_location_information_t tdoa_config_limits = {
+      .report_config = &(lpp_nr_dl_tdoa_report_config_t){.max_dl_prs_rstd_measurements_per_trp_pair = &(uint8_t){1},
+                                                         .timing_reporting_granularity_factor = &(uint8_t){0}}};
+  const lpp_request_location_information_t variants[] = {
+      {.header = header},
+      {.header = header, .common = &common_min},
+      {.header = header, .common = &common_default_amount},
+      {.header = header, .nr_dl_tdoa = &tdoa_min},
+      {.header = header, .nr_dl_tdoa = &tdoa_empty_config},
+      {.header = header, .nr_dl_tdoa = &tdoa_config_limits},
+      {.header = {.initiator = LPP_INITIATOR_LOCATION_SERVER,
+                  .transaction_number = 255,
+                  .sequence_number = &(uint8_t){7},
+                  .ack_requested = true},
+       .common = &common_all,
+       .nr_dl_tdoa = &tdoa_all},
+  };
+  for (size_t i = 0; i < sizeofArray(variants); i++) {
+    const lpp_request_location_information_t *orig = &variants[i];
+    LPP_LPP_Message_t enc_pdu = encode_lpp_request_location_information(orig);
+    uint8_t *buf = NULL;
+    uint32_t len = 0;
+    AssertFatal(lpp_ue_encode_pdu(&enc_pdu, &buf, &len) == 0, "lpp_ue_encode_pdu() failed\n");
+
+    LPP_LPP_Message_t pdu = {0};
+    lpp_request_location_information_t dec = {0};
+    AssertFatal(lpp_ue_decode_pdu(&pdu, buf, len) == 0, "lpp_ue_decode_pdu() failed\n");
+    AssertFatal(decode_lpp_request_location_information(&dec, &pdu) == 0, "decode_lpp_request_location_information() failed\n");
+    ASN_STRUCT_FREE_CONTENTS_ONLY(asn_DEF_LPP_LPP_Message, &pdu);
+    AssertFatal(eq_lpp_request_location_information(orig, &dec),
+                "test_lpp_request_location_information() failed: original and decoded messages do not match\n");
+    free_lpp_request_location_information(&dec);
+
+    // the same message cut short is rejected
+    LPP_LPP_Message_t truncated = {0};
+    AssertFatal(lpp_ue_decode_pdu(&truncated, buf, 3) < 0, "lpp_ue_decode_pdu() accepted a truncated message\n");
+    ASN_STRUCT_FREE_CONTENTS_ONLY(asn_DEF_LPP_LPP_Message, &truncated);
+    free(buf);
+  }
+  printf("%s() successful\n", __func__);
+}
+
 int main(void)
 {
   logInit();
   test_lpp_request_capabilities();
   test_lpp_provide_capabilities();
+  test_lpp_request_location_information();
   return 0;
 }

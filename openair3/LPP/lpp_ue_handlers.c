@@ -8,6 +8,7 @@
 #include "common/utils/utils.h"
 #include "lpp_ue_capability_transfer.h"
 #include "lpp_ue_decoder.h"
+#include "lpp_ue_location_information_transfer.h"
 
 /* Handlers matrix, indexed by the choice of the LPP message body. Only procedures of the target device are present here */
 static const lpp_message_decoded_callback lpp_ue_messages_callback[] = {
@@ -16,7 +17,7 @@ static const lpp_message_decoded_callback lpp_ue_messages_callback[] = {
     0, // LPP_LPP_MessageBody__c1_PR_provideCapabilities
     0, // LPP_LPP_MessageBody__c1_PR_requestAssistanceData
     0, // LPP_LPP_MessageBody__c1_PR_provideAssistanceData
-    0, // LPP_LPP_MessageBody__c1_PR_requestLocationInformation
+    lpp_ue_handle_request_location_information, // LPP_LPP_MessageBody__c1_PR_requestLocationInformation
     0, // LPP_LPP_MessageBody__c1_PR_provideLocationInformation
     0, // LPP_LPP_MessageBody__c1_PR_abort
     0, // LPP_LPP_MessageBody__c1_PR_error

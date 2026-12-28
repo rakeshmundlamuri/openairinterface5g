@@ -414,4 +414,99 @@ typedef struct lpp_provide_capabilities_s {
   lpp_nr_multi_rtt_provide_capabilities_t *nr_multi_rtt_provide_capabilities;
 } lpp_provide_capabilities_t;
 
+/// LocationInformationType
+typedef enum lpp_location_information_type_e {
+  LPP_LOCATION_INFORMATION_TYPE_LOCATION_ESTIMATE_REQUIRED,
+  LPP_LOCATION_INFORMATION_TYPE_LOCATION_MEASUREMENTS_REQUIRED,
+  LPP_LOCATION_INFORMATION_TYPE_LOCATION_ESTIMATE_PREFERRED,
+  LPP_LOCATION_INFORMATION_TYPE_LOCATION_MEASUREMENTS_PREFERRED
+} lpp_location_information_type_pr;
+
+typedef enum lpp_reporting_amount_e {
+  LPP_REPORTING_AMOUNT_RA1,
+  LPP_REPORTING_AMOUNT_RA2,
+  LPP_REPORTING_AMOUNT_RA4,
+  LPP_REPORTING_AMOUNT_RA8,
+  LPP_REPORTING_AMOUNT_RA16,
+  LPP_REPORTING_AMOUNT_RA32,
+  LPP_REPORTING_AMOUNT_RA64,
+  LPP_REPORTING_AMOUNT_RA_INFINITY
+} lpp_reporting_amount_pr;
+
+typedef enum lpp_reporting_interval_e {
+  LPP_REPORTING_INTERVAL_NO_PERIODICAL_REPORTING,
+  LPP_REPORTING_INTERVAL_RI0_25,
+  LPP_REPORTING_INTERVAL_RI0_5,
+  LPP_REPORTING_INTERVAL_RI1,
+  LPP_REPORTING_INTERVAL_RI2,
+  LPP_REPORTING_INTERVAL_RI4,
+  LPP_REPORTING_INTERVAL_RI8,
+  LPP_REPORTING_INTERVAL_RI16,
+  LPP_REPORTING_INTERVAL_RI32,
+  LPP_REPORTING_INTERVAL_RI64
+} lpp_reporting_interval_pr;
+
+typedef enum lpp_environment_e {
+  LPP_ENVIRONMENT_BAD_AREA,
+  LPP_ENVIRONMENT_NOT_BAD_AREA,
+  LPP_ENVIRONMENT_MIXED_AREA
+} lpp_environment_pr;
+
+/// TriggeredReportingCriteria
+typedef struct lpp_triggered_reporting_criteria_s {
+  bool cell_change;
+  uint8_t reporting_duration;
+} lpp_triggered_reporting_criteria_t;
+
+/// PeriodicalReportingCriteria
+typedef struct lpp_periodical_reporting_criteria_s {
+  lpp_reporting_amount_pr reporting_amount;
+  lpp_reporting_interval_pr reporting_interval;
+} lpp_periodical_reporting_criteria_t;
+
+/// HorizontalAccuracy
+typedef struct lpp_horizontal_accuracy_s {
+  uint8_t accuracy;
+  uint8_t confidence;
+} lpp_horizontal_accuracy_t;
+
+/// QoS
+typedef struct lpp_qos_s {
+  lpp_horizontal_accuracy_t *horizontal_accuracy;
+  bool vertical_coordinate_request;
+  uint8_t *response_time;
+  bool velocity_request;
+} lpp_qos_t;
+
+/// CommonIEsRequestLocationInformation
+typedef struct lpp_common_ies_request_location_information_s {
+  lpp_location_information_type_pr location_information_type;
+  lpp_triggered_reporting_criteria_t *triggered_reporting;
+  lpp_periodical_reporting_criteria_t *periodical_reporting;
+  lpp_qos_t *qos;
+  lpp_environment_pr *environment;
+} lpp_common_ies_request_location_information_t;
+
+/// NR-DL-TDOA-ReportConfig-r16
+typedef struct lpp_nr_dl_tdoa_report_config_s {
+  uint8_t *max_dl_prs_rstd_measurements_per_trp_pair;
+  uint8_t *timing_reporting_granularity_factor;
+} lpp_nr_dl_tdoa_report_config_t;
+
+/// NR-DL-TDOA-RequestLocationInformation-r16
+typedef struct lpp_nr_dl_tdoa_request_location_information_s {
+  bool nr_dl_prs_rstd_measurement_info_request;
+  bool prs_rsrp_requested;
+  bool nr_assistance_availability;
+  lpp_nr_dl_tdoa_report_config_t *report_config;
+  bool additional_paths_requested;
+} lpp_nr_dl_tdoa_request_location_information_t;
+
+/// RequestLocationInformation
+typedef struct lpp_request_location_information_s {
+  lpp_header_t header;
+  lpp_common_ies_request_location_information_t *common;
+  lpp_nr_dl_tdoa_request_location_information_t *nr_dl_tdoa;
+} lpp_request_location_information_t;
+
 #endif /* LPP_MESSAGES_TYPES_H_ */
