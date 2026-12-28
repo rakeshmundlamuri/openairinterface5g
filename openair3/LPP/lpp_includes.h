@@ -37,5 +37,7 @@
 #include "LPP_ResponseTime.h"
 #include "LPP_NR-DL-TDOA-RequestLocationInformation-r16.h"
 #include "LPP_NR-DL-TDOA-ReportConfig-r16.h"
+#include "LPP_NR-Multi-RTT-RequestLocationInformation-r16.h"
+#include "LPP_NR-Multi-RTT-ReportConfig-r16.h"
 
 #endif /* LPP_INCLUDES_H_ */

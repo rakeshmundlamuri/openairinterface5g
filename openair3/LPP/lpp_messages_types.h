@@ -502,11 +502,27 @@ typedef struct lpp_nr_dl_tdoa_request_location_information_s {
   bool additional_paths_requested;
 } lpp_nr_dl_tdoa_request_location_information_t;
 
+/// NR-Multi-RTT-ReportConfig-r16
+typedef struct lpp_nr_multi_rtt_report_config_s {
+  uint8_t *max_dl_prs_rx_tx_time_diff_meas_per_trp;
+  uint8_t *timing_reporting_granularity_factor;
+} lpp_nr_multi_rtt_report_config_t;
+
+/// NR-Multi-RTT-RequestLocationInformation-r16
+typedef struct lpp_nr_multi_rtt_request_location_information_s {
+  bool nr_ue_rx_tx_time_diff_measurement_info_request;
+  bool prs_rsrp_requested;
+  bool nr_assistance_availability;
+  lpp_nr_multi_rtt_report_config_t report_config;
+  bool additional_paths_requested;
+} lpp_nr_multi_rtt_request_location_information_t;
+
 /// RequestLocationInformation
 typedef struct lpp_request_location_information_s {
   lpp_header_t header;
   lpp_common_ies_request_location_information_t *common;
   lpp_nr_dl_tdoa_request_location_information_t *nr_dl_tdoa;
+  lpp_nr_multi_rtt_request_location_information_t *nr_multi_rtt;
 } lpp_request_location_information_t;
 
 #endif /* LPP_MESSAGES_TYPES_H_ */

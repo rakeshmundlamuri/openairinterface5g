@@ -327,6 +327,17 @@ static void test_lpp_request_location_information(void)
   lpp_nr_dl_tdoa_request_location_information_t tdoa_config_limits = {
       .report_config = &(lpp_nr_dl_tdoa_report_config_t){.max_dl_prs_rstd_measurements_per_trp_pair = &(uint8_t){1},
                                                          .timing_reporting_granularity_factor = &(uint8_t){0}}};
+  lpp_nr_multi_rtt_request_location_information_t rtt_min = {0};
+  lpp_nr_multi_rtt_request_location_information_t rtt_all = {
+      .nr_ue_rx_tx_time_diff_measurement_info_request = true,
+      .prs_rsrp_requested = true,
+      .nr_assistance_availability = true,
+      .report_config = {.max_dl_prs_rx_tx_time_diff_meas_per_trp = &(uint8_t){4},
+                        .timing_reporting_granularity_factor = &(uint8_t){5}},
+      .additional_paths_requested = true};
+  lpp_nr_multi_rtt_request_location_information_t rtt_config_limits = {
+      .report_config = {.max_dl_prs_rx_tx_time_diff_meas_per_trp = &(uint8_t){1},
+                        .timing_reporting_granularity_factor = &(uint8_t){0}}};
   const lpp_request_location_information_t variants[] = {
       {.header = header},
       {.header = header, .common = &common_min},
@@ -334,12 +345,16 @@ static void test_lpp_request_location_information(void)
       {.header = header, .nr_dl_tdoa = &tdoa_min},
       {.header = header, .nr_dl_tdoa = &tdoa_empty_config},
       {.header = header, .nr_dl_tdoa = &tdoa_config_limits},
+      {.header = header, .nr_multi_rtt = &rtt_min},
+      {.header = header, .nr_multi_rtt = &rtt_config_limits},
+      {.header = header, .common = &common_min, .nr_dl_tdoa = &tdoa_min, .nr_multi_rtt = &rtt_all},
       {.header = {.initiator = LPP_INITIATOR_LOCATION_SERVER,
                   .transaction_number = 255,
                   .sequence_number = &(uint8_t){7},
                   .ack_requested = true},
        .common = &common_all,
-       .nr_dl_tdoa = &tdoa_all},
+       .nr_dl_tdoa = &tdoa_all,
+       .nr_multi_rtt = &rtt_all},
   };
   for (size_t i = 0; i < sizeofArray(variants); i++) {
     const lpp_request_location_information_t *orig = &variants[i];

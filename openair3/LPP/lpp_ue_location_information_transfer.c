@@ -78,6 +78,20 @@ static bool decode_nr_dl_tdoa_request(const LPP_NR_DL_TDOA_RequestLocationInform
   return true;
 }
 
+static bool decode_nr_multi_rtt_request(const LPP_NR_Multi_RTT_RequestLocationInformation_r16_t *in,
+                                        lpp_nr_multi_rtt_request_location_information_t *out)
+{
+  out->nr_ue_rx_tx_time_diff_measurement_info_request = in->nr_UE_RxTxTimeDiffMeasurementInfoRequest_r16 != NULL;
+  AssertError(in->nr_RequestedMeasurements_r16.size >= 1, return false, "empty nr-RequestedMeasurements");
+  out->prs_rsrp_requested = in->nr_RequestedMeasurements_r16.buf[0] & 0x80;
+  out->nr_assistance_availability = in->nr_AssistanceAvailability_r16;
+  const LPP_NR_Multi_RTT_ReportConfig_r16_t *rc = &in->nr_Multi_RTT_ReportConfig_r16;
+  _LPP_DECODE_OPTIONAL(rc->maxDL_PRS_RxTxTimeDiffMeasPerTRP_r16, 1, 4, out->report_config.max_dl_prs_rx_tx_time_diff_meas_per_trp);
+  _LPP_DECODE_OPTIONAL(rc->timingReportingGranularityFactor_r16, 0, 5, out->report_config.timing_reporting_granularity_factor);
+  out->additional_paths_requested = in->additionalPaths_r16 != NULL;
+  return true;
+}
+
 int decode_lpp_request_location_information(lpp_request_location_information_t *out, const LPP_LPP_Message_t *pdu)
 {
   DevAssert(out != NULL);
@@ -111,6 +125,13 @@ int decode_lpp_request_location_information(lpp_request_location_information_t *
       return -1;
     }
   }
+  if (ies->ext2 && ies->ext2->nr_Multi_RTT_RequestLocationInformation_r16) {
+    out->nr_multi_rtt = calloc_or_fail(1, sizeof(*out->nr_multi_rtt));
+    if (!decode_nr_multi_rtt_request(ies->ext2->nr_Multi_RTT_RequestLocationInformation_r16, out->nr_multi_rtt)) {
+      free_lpp_request_location_information(out);
+      return -1;
+    }
+  }
   return 0;
 }
 
@@ -137,6 +158,11 @@ void free_lpp_request_location_information(lpp_request_location_information_t *m
     free(msg->nr_dl_tdoa->report_config);
     free(msg->nr_dl_tdoa);
   }
+  if (msg->nr_multi_rtt) {
+    free(msg->nr_multi_rtt->report_config.max_dl_prs_rx_tx_time_diff_meas_per_trp);
+    free(msg->nr_multi_rtt->report_config.timing_reporting_granularity_factor);
+    free(msg->nr_multi_rtt);
+  }
 }
 
 int lpp_ue_handle_request_location_information(lpp_ue_info_t *info, const LPP_LPP_Message_t *pdu)
@@ -148,10 +174,11 @@ int lpp_ue_handle_request_location_information(lpp_ue_info_t *info, const LPP_LP
     return -1;
   }
   LOG_I(NAS,
-        "LPP Request Location Information received, transaction %d, type %d, NR DL-TDOA %srequested\n",
+        "LPP Request Location Information received, transaction %d, type %d, NR DL-TDOA %srequested, NR Multi-RTT %srequested\n",
         req.header.transaction_number,
         req.common ? req.common->location_information_type : -1,
-        req.nr_dl_tdoa ? "" : "not ");
+        req.nr_dl_tdoa ? "" : "not ",
+        req.nr_multi_rtt ? "" : "not ");
   free_lpp_request_location_information(&req);
   return 0;
 }
@@ -212,6 +239,25 @@ static void encode_nr_dl_tdoa_request(const lpp_nr_dl_tdoa_request_location_info
     asn1cCallocOne(out->additionalPaths_r16, 0);
 }
 
+static void encode_nr_multi_rtt_request(const lpp_nr_multi_rtt_request_location_information_t *in,
+                                        LPP_NR_Multi_RTT_RequestLocationInformation_r16_t *out)
+{
+  if (in->nr_ue_rx_tx_time_diff_measurement_info_request)
+    asn1cCallocOne(out->nr_UE_RxTxTimeDiffMeasurementInfoRequest_r16, 0);
+  // nr-RequestedMeasurements: prsrsrpReq (0), 8 bits
+  out->nr_RequestedMeasurements_r16.buf = calloc_or_fail(1, 1);
+  out->nr_RequestedMeasurements_r16.size = 1;
+  out->nr_RequestedMeasurements_r16.buf[0] = in->prs_rsrp_requested ? 0x80 : 0;
+  out->nr_AssistanceAvailability_r16 = in->nr_assistance_availability;
+  LPP_NR_Multi_RTT_ReportConfig_r16_t *rc = &out->nr_Multi_RTT_ReportConfig_r16;
+  if (in->report_config.max_dl_prs_rx_tx_time_diff_meas_per_trp)
+    asn1cCallocOne(rc->maxDL_PRS_RxTxTimeDiffMeasPerTRP_r16, *in->report_config.max_dl_prs_rx_tx_time_diff_meas_per_trp);
+  if (in->report_config.timing_reporting_granularity_factor)
+    asn1cCallocOne(rc->timingReportingGranularityFactor_r16, *in->report_config.timing_reporting_granularity_factor);
+  if (in->additional_paths_requested)
+    asn1cCallocOne(out->additionalPaths_r16, 0);
+}
+
 // the extension holding the NR methods is only present with at least one method
 static struct LPP_RequestLocationInformation_r9_IEs__ext2 *get_ext2(LPP_RequestLocationInformation_r9_IEs_t *ies)
 {
@@ -229,7 +275,7 @@ LPP_LPP_Message_t encode_lpp_request_location_information(const lpp_request_loca
   asn1cCalloc(req->criticalExtensions.choice.c1, crit);
   crit->present = LPP_RequestLocationInformation__criticalExtensions__c1_PR_requestLocationInformation_r9;
   asn1cCalloc(crit->choice.requestLocationInformation_r9, ies);
-  // Only the common IEs and the NR DL-TDOA method OPTIONAL elements are supported
+  // Only the common IEs and the NR DL-TDOA and NR Multi-RTT methods OPTIONAL elements are supported
   if (in->common) {
     asn1cCalloc(ies->commonIEsRequestLocationInformation, common);
     encode_common_ies(in->common, common);
@@ -238,6 +284,12 @@ LPP_LPP_Message_t encode_lpp_request_location_information(const lpp_request_loca
     struct LPP_RequestLocationInformation_r9_IEs__ext2 *ext2 = get_ext2(ies);
     ext2->nr_DL_TDOA_RequestLocationInformation_r16 = calloc_or_fail(1, sizeof(*ext2->nr_DL_TDOA_RequestLocationInformation_r16));
     encode_nr_dl_tdoa_request(in->nr_dl_tdoa, ext2->nr_DL_TDOA_RequestLocationInformation_r16);
+  }
+  if (in->nr_multi_rtt) {
+    struct LPP_RequestLocationInformation_r9_IEs__ext2 *ext2 = get_ext2(ies);
+    ext2->nr_Multi_RTT_RequestLocationInformation_r16 =
+        calloc_or_fail(1, sizeof(*ext2->nr_Multi_RTT_RequestLocationInformation_r16));
+    encode_nr_multi_rtt_request(in->nr_multi_rtt, ext2->nr_Multi_RTT_RequestLocationInformation_r16);
   }
   return out;
 }
@@ -291,6 +343,17 @@ bool eq_lpp_request_location_information(const lpp_request_location_information_
       _EQ_CHECK_OPTIONAL_IE(da->report_config, db->report_config, timing_reporting_granularity_factor, _EQ_CHECK_INT);
     }
     _EQ_CHECK_INT(da->additional_paths_requested, db->additional_paths_requested);
+  }
+  _EQ_CHECK_OPTIONAL_PTR(a, b, nr_multi_rtt);
+  if (a->nr_multi_rtt) {
+    const lpp_nr_multi_rtt_request_location_information_t *ma = a->nr_multi_rtt;
+    const lpp_nr_multi_rtt_request_location_information_t *mb = b->nr_multi_rtt;
+    _EQ_CHECK_INT(ma->nr_ue_rx_tx_time_diff_measurement_info_request, mb->nr_ue_rx_tx_time_diff_measurement_info_request);
+    _EQ_CHECK_INT(ma->prs_rsrp_requested, mb->prs_rsrp_requested);
+    _EQ_CHECK_INT(ma->nr_assistance_availability, mb->nr_assistance_availability);
+    _EQ_CHECK_OPTIONAL_IE(&ma->report_config, &mb->report_config, max_dl_prs_rx_tx_time_diff_meas_per_trp, _EQ_CHECK_INT);
+    _EQ_CHECK_OPTIONAL_IE(&ma->report_config, &mb->report_config, timing_reporting_granularity_factor, _EQ_CHECK_INT);
+    _EQ_CHECK_INT(ma->additional_paths_requested, mb->additional_paths_requested);
   }
   return eq_lpp_header(&a->header, &b->header);
 }
