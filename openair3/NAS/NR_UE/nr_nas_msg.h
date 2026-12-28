@@ -15,6 +15,7 @@
 #include "secu_defs.h"
 #include "NR_NAS_defs.h"
 #include "nr_ue_tun.h"
+#include "openair3/LPP/lpp_ue_capabilities.h"
 
 #define INITIAL_REGISTRATION 0b001
 
@@ -83,6 +84,12 @@ typedef struct {
   /* Active PDU sessions for PDU session status IE (TS 24.501 8.2.16.3 / 9.11.3.44) */
   uint8_t psi_status[MAX_NUM_PSI]; /* index 0 is spare */
   nas_ue_pdu_tun_t pdu_tun[MAX_NUM_PSI];
+  /// LPP methods offered
+  lpp_ue_config_t lpp_config;
+  /// NR band of the UE
+  uint16_t nr_band;
+  /// next LPP sequence number
+  uint8_t lpp_sequence_number;
 } nr_ue_nas_t;
 
 nr_ue_nas_t *get_ue_nas_info(module_id_t module_id);

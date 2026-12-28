@@ -100,10 +100,24 @@ int encode_fgs_uplink_nas_transport(const fgs_uplink_nas_transport_msg *fgs_up_n
     encoded += encode_result;
   }
 
-  *(buffer + encoded) = 0x12;
-  encoded++;
+  if (fgs_up_nas_transport->payloadcontainertype.type == PAYLOAD_CONTAINER_TYPE_N1_SM) {
+    *(buffer + encoded) = 0x12;
+    encoded++;
 
-  IES_ENCODE_U8(buffer, encoded, fgs_up_nas_transport->pdusessionid);
+    IES_ENCODE_U8(buffer, encoded, fgs_up_nas_transport->pdusessionid);
+  }
+
+  if (fgs_up_nas_transport->additional_information_present) {
+    const OctetString *info = &fgs_up_nas_transport->additional_information;
+    *(buffer + encoded) = 0x24;
+    encoded++;
+    *(buffer + encoded) = info->length;
+    encoded++;
+    if ((encode_result = encode_octet_string(info, buffer + encoded, len - encoded)) < 0) {
+      return encode_result;
+    }
+    encoded += encode_result;
+  }
 
   // Conditionally encode request type if present
   if (fgs_up_nas_transport->requesttype_present) {

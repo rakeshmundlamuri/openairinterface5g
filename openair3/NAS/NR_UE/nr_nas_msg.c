@@ -28,6 +28,9 @@
 #include "PduSessionEstablishmentAccept.h"
 #include "PduSessionModificationCommand.h"
 #include "PduSessionModificationComplete.h"
+#include "FGSUplinkNasTransport.h"
+#include "openair3/LPP/lpp_ue_capability_transfer.h"
+#include "openair3/LPP/lpp_ue_handlers.h"
 #include "RegistrationAccept.h"
 #include "SORTransparentContainer.h"
 #include "FGSIdentityResponse.h"
@@ -317,7 +320,9 @@ static fgs_nas_msg_t get_msg_type(uint8_t *pdu_buffer, uint32_t length)
     if (length < 17)
       goto error;
 
-    msg_type = pdu_buffer[16];
+    // only 5GSM messages are dispatched on their own type, other containers (e.g. LPP) stay DL NAS Transport
+    if ((pdu_buffer[10] & 0xf) == PAYLOAD_CONTAINER_TYPE_N1_SM)
+      msg_type = pdu_buffer[16];
   }
 
   return msg_type;
@@ -832,6 +837,7 @@ nr_ue_nas_t *get_ue_nas_info(module_id_t module_id)
   if (!nr_ue_nas[module_id].uicc) {
     nr_ue_nas[module_id].uicc = checkUicc(module_id);
     nr_ue_nas[module_id].UE_id = module_id;
+    nr_ue_nas[module_id].lpp_config = get_default_lpp_ue_config();
     for (int i = 0; i < MAX_NUM_PSI; i++) {
       nr_ue_nas[module_id].pdu_tun[i].sock = -1;
       nr_ue_nas[module_id].pdu_tun[i].qfi = -1;
@@ -2201,12 +2207,154 @@ static void handle_pdu_session_modification_command(nr_ue_nas_t *nas, uint8_t *p
 }
 
 /**
- * @brief Handle DL NAS Transport and process piggybacked 5GSM messages
+ * @brief Build a security protected UL NAS Transport carrying an LPP message (TS 24.501 §8.2.10)
+ * @param routing_info Additional information of the DL NAS Transport, returned unchanged so that the AMF can route the
+ *        response to the LMF
+ */
+static void generateUplinkNasTransportLpp(nr_ue_nas_t *nas,
+                                          as_nas_info_t *responseMsg,
+                                          const uint8_t *lpp,
+                                          size_t lpp_len,
+                                          const uint8_t *routing_info,
+                                          size_t routing_info_len)
+{
+  fgmm_nas_msg_security_protected_t sp_msg = {0};
+  fgs_nas_message_security_header_t *sp_header = &sp_msg.header;
+  sp_header->protocol_discriminator = FGS_MOBILITY_MANAGEMENT_MESSAGE;
+  sp_header->security_header_type = INTEGRITY_PROTECTED_AND_CIPHERED;
+  sp_header->sequence_number = nas->security.nas_count_ul & 0xff;
+
+  int size = 7;
+  fgmm_nas_message_plain_t *plain = &sp_msg.plain;
+  plain->header = set_mm_header(FGS_UPLINK_NAS_TRANSPORT, PLAIN_5GS_MSG);
+  size += sizeof(plain->header);
+
+  fgs_uplink_nas_transport_msg *mm_msg = &plain->mm_msg.uplink_nas_transport;
+  mm_msg->payloadcontainertype.type = PAYLOAD_CONTAINER_TYPE_LPP;
+  size += 1;
+  mm_msg->fgspayloadcontainer.payloadcontainercontents.length = lpp_len;
+  mm_msg->fgspayloadcontainer.payloadcontainercontents.value = (uint8_t *)lpp;
+  size += 2 + lpp_len;
+  if (routing_info_len > 0) {
+    mm_msg->additional_information_present = true;
+    mm_msg->additional_information.length = routing_info_len;
+    mm_msg->additional_information.value = (uint8_t *)routing_info;
+    size += 2 + routing_info_len;
+  }
+
+  responseMsg->nas_data = malloc_or_fail(size * sizeof(*responseMsg->nas_data));
+  int security_header_len = nas_protected_security_header_encode(responseMsg->nas_data, sp_header, size);
+  responseMsg->length =
+      security_header_len
+      + mm_msg_encode(plain, (uint8_t *)(responseMsg->nas_data + security_header_len), size - security_header_len);
+
+  /* ciphering */
+  nas_stream_cipher_t stream_cipher = {0};
+  uint8_t mac[NAS_INTEGRITY_SIZE];
+  uint8_t buf[responseMsg->length - 7];
+  stream_cipher.context = nas->security_container->ciphering_context;
+  AssertFatal(nas->security.nas_count_ul <= 0xffffff, "fatal: NAS COUNT UL too big (todo: fix that)\n");
+  stream_cipher.count = nas->security.nas_count_ul;
+  stream_cipher.bearer = 1;
+  stream_cipher.message = (unsigned char *)(responseMsg->nas_data + 7);
+  stream_cipher.blength = (responseMsg->length - 7) << 3;
+  stream_compute_encrypt(nas->security_container->ciphering_algorithm, &stream_cipher, buf);
+  memcpy(stream_cipher.message, buf, responseMsg->length - 7);
+
+  /* integrity protection */
+  stream_cipher.context = nas->security_container->integrity_context;
+  stream_cipher.count = nas->security.nas_count_ul++;
+  stream_cipher.bearer = 1;
+  stream_cipher.message = (unsigned char *)(responseMsg->nas_data + 6);
+  stream_cipher.blength = (responseMsg->length - 6) << 3;
+  stream_compute_integrity(nas->security_container->integrity_algorithm, &stream_cipher, mac);
+  for (int i = 0; i < 4; i++)
+    responseMsg->nas_data[2 + i] = mac[i];
+}
+
+/**
+ * @brief Handle an LPP message carried in a DL NAS Transport (TS 24.501 §8.2.11): the LPP response, if any, is sent in an
+ *        UL NAS Transport
+ */
+static void handle_lpp(nr_ue_nas_t *nas, uint8_t *pdu_buffer, uint32_t msg_length)
+{
+  // security header (7), plain 5GMM header (3), payload container type (1), payload container length (2)
+  const uint32_t container_offset = 13;
+  if (msg_length < container_offset) {
+    LOG_E(NAS, "DL NAS Transport with LPP container too short (%u)\n", msg_length);
+    return;
+  }
+  const size_t container_len = (pdu_buffer[11] << 8) | pdu_buffer[12];
+  if (container_offset + container_len > msg_length) {
+    LOG_E(NAS, "DL NAS Transport: payload container length %zu exceeds the message (%u)\n", container_len, msg_length);
+    return;
+  }
+
+  // optional IEs of the DL NAS Transport (§8.2.11): PDU session ID (0x12) and 5GMM cause (0x58) are 2 octets,
+  // Additional information (0x24) and back-off timer (0x37) are TLV
+  const uint8_t *routing_info = NULL;
+  size_t routing_info_len = 0;
+  const uint8_t *p = pdu_buffer + container_offset + container_len;
+  const uint8_t *end = pdu_buffer + msg_length;
+  while (p < end) {
+    const uint8_t iei = *p;
+    if (iei == 0x12 || iei == 0x58) {
+      p += 2;
+    } else if ((iei == 0x24 || iei == 0x37) && p + 2 <= end) {
+      const size_t len = p[1];
+      if (iei == 0x24 && p + 2 + len <= end) {
+        routing_info = p + 2;
+        routing_info_len = len;
+      }
+      p += 2 + len;
+    } else {
+      LOG_W(NAS, "DL NAS Transport: unknown optional IE 0x%02x\n", iei);
+      break;
+    }
+  }
+
+  // the capabilities of the methods offered by the UE
+  lpp_nr_dl_tdoa_provide_capabilities_t dl_tdoa = {0};
+  lpp_nr_multi_rtt_provide_capabilities_t multi_rtt = {0};
+  lpp_ue_info_t info = {.sequence_number = nas->lpp_sequence_number};
+  if (nas->lpp_config.dl_tdoa.offered) {
+    dl_tdoa = get_lpp_nr_dl_tdoa_capabilities(&nas->lpp_config.dl_tdoa, nas->nr_band);
+    info.dl_tdoa = &dl_tdoa;
+  }
+  if (nas->lpp_config.multi_rtt.offered) {
+    multi_rtt = get_lpp_nr_multi_rtt_capabilities(&nas->lpp_config.multi_rtt, nas->nr_band);
+    info.multi_rtt = &multi_rtt;
+  }
+  const int ret = lpp_ue_handle_message(&info, pdu_buffer + container_offset, container_len);
+  free_lpp_nr_dl_tdoa_provide_capabilities(&dl_tdoa);
+  free_lpp_nr_multi_rtt_provide_capabilities(&multi_rtt);
+  if (ret < 0) {
+    LOG_E(NAS, "Cannot process the LPP message received in DL NAS Transport\n");
+    return;
+  }
+  nas->lpp_sequence_number = info.sequence_number;
+  if (info.response.len == 0)
+    return;
+
+  as_nas_info_t response_msg = {0};
+  generateUplinkNasTransportLpp(nas, &response_msg, info.response.buf, info.response.len, routing_info, routing_info_len);
+  free(info.response.buf);
+  send_nas_uplink_data_req(nas, &response_msg);
+  LOG_I(NAS, "Send NAS_UPLINK_DATA_REQ message(UplinkNasTransport with LPP)\n");
+}
+
+/**
+ * @brief Handle DL NAS Transport and process piggybacked 5GSM messages and LPP
  */
 void handleDownlinkNASTransport(nr_ue_nas_t *nas, uint8_t *pdu_buffer, int pdu_length)
 {
   if (pdu_length < 17) {
     LOG_E(NAS, "Received DL NAS Transport message too short (%d)\n", pdu_length);
+    return;
+  }
+  if ((pdu_buffer[10] & 0xf) == PAYLOAD_CONTAINER_TYPE_LPP) {
+    LOG_A(NAS, "Received LPP message in DL NAS Transport\n");
+    handle_lpp(nas, pdu_buffer, pdu_length);
     return;
   }
   uint8_t msg_type = *(pdu_buffer + 16);

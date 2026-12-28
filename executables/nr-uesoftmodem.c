@@ -352,6 +352,7 @@ int main(int argc, char **argv)
 
       UE_CC->frame_parms = *fp;
       mac->nr_band = ru->cell[0].band;
+      get_ue_nas_info(inst)->nr_band = ru->cell[0].band;
       mac->ssb_start_subcarrier = ru->cell[0].ssb_start;
       mac->dl_frequency = ru->cell[0].rf_frequency;
 

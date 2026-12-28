@@ -30,16 +30,24 @@ typedef struct FGSPayloadContainer_tag {
   OctetString payloadcontainercontents;
 } FGSPayloadContainer;
 
+/* Payload container type values, TS 24.501 §9.11.3.40 */
+#define PAYLOAD_CONTAINER_TYPE_N1_SM 0x1
+#define PAYLOAD_CONTAINER_TYPE_LPP 0x3
+
 typedef struct fgs_uplink_nas_transport_msg_tag {
   /* Mandatory fields */
   PayloadContainerType payloadcontainertype;
   FGSPayloadContainer fgspayloadcontainer;
   /* Optional fields */
+  /* encoded for N1 SM information only */
   uint16_t pdusessionid;
+  /* Additional information, for LPP the routing information received from the AMF */
+  OctetString additional_information;
   uint8_t requesttype;
   OctetString snssai;
   OctetString dnn;
   /* Presence flags for optional fields */
+  bool additional_information_present;
   bool requesttype_present;
   bool snssai_present;
   bool dnn_present;
