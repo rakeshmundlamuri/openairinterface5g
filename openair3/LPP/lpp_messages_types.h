@@ -7,6 +7,7 @@
 
 #include <stdbool.h>
 #include <stdint.h>
+#include "common/5g_platform_types.h"
 
 #define LPP_POS_MODE_STANDALONE 0x1
 #define LPP_POS_MODE_UE_BASED 0x2
@@ -524,5 +525,164 @@ typedef struct lpp_request_location_information_s {
   lpp_nr_dl_tdoa_request_location_information_t *nr_dl_tdoa;
   lpp_nr_multi_rtt_request_location_information_t *nr_multi_rtt;
 } lpp_request_location_information_t;
+
+typedef enum lpp_location_failure_cause_e {
+  LPP_LOCATION_FAILURE_CAUSE_UNDEFINED,
+  LPP_LOCATION_FAILURE_CAUSE_REQUESTED_METHOD_NOT_SUPPORTED,
+  LPP_LOCATION_FAILURE_CAUSE_POSITION_METHOD_FAILURE,
+  LPP_LOCATION_FAILURE_CAUSE_PERIODIC_LOCATION_MEASUREMENTS_NOT_AVAILABLE
+} lpp_location_failure_cause_pr;
+
+typedef enum lpp_nr_dl_tdoa_target_device_error_cause_e {
+  LPP_NR_DL_TDOA_ERROR_UNDEFINED,
+  LPP_NR_DL_TDOA_ERROR_ASSISTANCE_DATA_MISSING,
+  LPP_NR_DL_TDOA_ERROR_UNABLE_TO_MEASURE_ANY_TRP,
+  LPP_NR_DL_TDOA_ERROR_ATTEMPTED_BUT_UNABLE_TO_MEASURE_SOME_NEIGHBOUR_TRPS,
+  LPP_NR_DL_TDOA_ERROR_NOT_ENOUGH_SIGNALS_FOR_UE_BASED_DL_TDOA,
+  LPP_NR_DL_TDOA_ERROR_LOCATION_CALCULATION_ASSISTANCE_DATA_MISSING
+} lpp_nr_dl_tdoa_target_device_error_cause_pr;
+
+typedef enum lpp_nr_multi_rtt_target_device_error_cause_e {
+  LPP_NR_MULTI_RTT_ERROR_UNDEFINED,
+  LPP_NR_MULTI_RTT_ERROR_DL_ASSISTANCE_DATA_MISSING,
+  LPP_NR_MULTI_RTT_ERROR_UNABLE_TO_MEASURE_ANY_TRP,
+  LPP_NR_MULTI_RTT_ERROR_ATTEMPTED_BUT_UNABLE_TO_MEASURE_SOME_NEIGHBOUR_TRPS,
+  LPP_NR_MULTI_RTT_ERROR_UL_SRS_CONFIGURATION_MISSING,
+  LPP_NR_MULTI_RTT_ERROR_UNABLE_TO_TRANSMIT_UL_SRS
+} lpp_nr_multi_rtt_target_device_error_cause_pr;
+
+typedef enum lpp_nr_timing_quality_resolution_e {
+  LPP_NR_TIMING_QUALITY_RESOLUTION_MDOT1,
+  LPP_NR_TIMING_QUALITY_RESOLUTION_M1,
+  LPP_NR_TIMING_QUALITY_RESOLUTION_M10,
+  LPP_NR_TIMING_QUALITY_RESOLUTION_M30
+} lpp_nr_timing_quality_resolution_pr;
+
+typedef enum lpp_nr_slot_e {
+  LPP_NR_SLOT_PR_SCS15,
+  LPP_NR_SLOT_PR_SCS30,
+  LPP_NR_SLOT_PR_SCS60,
+  LPP_NR_SLOT_PR_SCS120
+} lpp_nr_slot_pr;
+
+/// NCGI-r15
+typedef struct lpp_ncgi_s {
+  plmn_id_t plmn;
+  uint64_t nr_cell_identity;
+} lpp_ncgi_t;
+
+/// NR-TimingQuality-r16
+typedef struct lpp_nr_timing_quality_s {
+  uint8_t value;
+  lpp_nr_timing_quality_resolution_pr resolution;
+} lpp_nr_timing_quality_t;
+
+typedef struct lpp_nr_k_value_s {
+  uint8_t k;
+  uint32_t value;
+} lpp_nr_k_value_t;
+
+/// NR-TimeStamp-r16
+typedef struct lpp_nr_time_stamp_s {
+  uint8_t dl_prs_id;
+  uint16_t *nr_phys_cell_id;
+  lpp_ncgi_t *nr_cell_global_id;
+  uint32_t *nr_arfcn;
+  uint16_t nr_sfn;
+  lpp_nr_slot_pr nr_slot_scs;
+  uint8_t nr_slot;
+} lpp_nr_time_stamp_t;
+
+/// NR-AdditionalPath-r16
+typedef struct lpp_nr_additional_path_s {
+  lpp_nr_k_value_t nr_relative_time_difference;
+  lpp_nr_timing_quality_t *nr_path_quality;
+} lpp_nr_additional_path_t;
+
+/// DL-PRS-ID-Info-r16
+typedef struct lpp_dl_prs_id_info_s {
+  uint8_t dl_prs_id;
+  uint8_t nr_dl_prs_resource_id_list_length;
+  uint8_t *nr_dl_prs_resource_id_list;
+  uint8_t *nr_dl_prs_resource_set_id;
+} lpp_dl_prs_id_info_t;
+
+/// NR-DL-TDOA-MeasElement-r16
+typedef struct lpp_nr_dl_tdoa_meas_element_s {
+  uint8_t dl_prs_id;
+  uint16_t *nr_phys_cell_id;
+  lpp_ncgi_t *nr_cell_global_id;
+  uint32_t *nr_arfcn;
+  uint8_t *nr_dl_prs_resource_id;
+  uint8_t *nr_dl_prs_resource_set_id;
+  lpp_nr_time_stamp_t nr_time_stamp;
+  lpp_nr_k_value_t nr_rstd;
+  uint8_t nr_additional_path_list_length;
+  lpp_nr_additional_path_t *nr_additional_path_list;
+  lpp_nr_timing_quality_t nr_timing_quality;
+  uint8_t *nr_dl_prs_rsrp_result;
+} lpp_nr_dl_tdoa_meas_element_t;
+
+/// NR-DL-TDOA-SignalMeasurementInformation-r16
+typedef struct lpp_nr_dl_tdoa_signal_measurement_information_s {
+  lpp_dl_prs_id_info_t dl_prs_reference_info;
+  uint16_t nr_dl_tdoa_meas_list_length;
+  lpp_nr_dl_tdoa_meas_element_t *nr_dl_tdoa_meas_list;
+} lpp_nr_dl_tdoa_signal_measurement_information_t;
+
+typedef enum lpp_nr_nta_offset_e {
+  LPP_NR_NTA_OFFSET_NTA1,
+  LPP_NR_NTA_OFFSET_NTA2,
+  LPP_NR_NTA_OFFSET_NTA3,
+  LPP_NR_NTA_OFFSET_NTA4
+} lpp_nr_nta_offset_pr;
+
+/// NR-Multi-RTT-MeasElement-r16
+typedef struct lpp_nr_multi_rtt_meas_element_s {
+  uint8_t dl_prs_id;
+  uint16_t *nr_phys_cell_id;
+  lpp_ncgi_t *nr_cell_global_id;
+  uint32_t *nr_arfcn;
+  uint8_t *nr_dl_prs_resource_id;
+  uint8_t *nr_dl_prs_resource_set_id;
+  lpp_nr_k_value_t nr_ue_rx_tx_time_diff;
+  uint8_t nr_additional_path_list_length;
+  lpp_nr_additional_path_t *nr_additional_path_list;
+  lpp_nr_time_stamp_t nr_time_stamp;
+  lpp_nr_timing_quality_t nr_timing_quality;
+  uint8_t *nr_dl_prs_rsrp_result;
+} lpp_nr_multi_rtt_meas_element_t;
+
+/// NR-Multi-RTT-SignalMeasurementInformation-r16
+typedef struct lpp_nr_multi_rtt_signal_measurement_information_s {
+  uint16_t nr_multi_rtt_meas_list_length;
+  lpp_nr_multi_rtt_meas_element_t *nr_multi_rtt_meas_list;
+  lpp_nr_nta_offset_pr *nr_nta_offset;
+} lpp_nr_multi_rtt_signal_measurement_information_t;
+
+/// CommonIEsProvideLocationInformation
+typedef struct lpp_common_ies_provide_location_information_s {
+  lpp_location_failure_cause_pr *location_error;
+} lpp_common_ies_provide_location_information_t;
+
+/// NR-DL-TDOA-ProvideLocationInformation-r16
+typedef struct lpp_nr_dl_tdoa_provide_location_information_s {
+  lpp_nr_dl_tdoa_signal_measurement_information_t *signal_measurement_information;
+  lpp_nr_dl_tdoa_target_device_error_cause_pr *target_device_error_cause;
+} lpp_nr_dl_tdoa_provide_location_information_t;
+
+/// NR-Multi-RTT-ProvideLocationInformation-r16
+typedef struct lpp_nr_multi_rtt_provide_location_information_s {
+  lpp_nr_multi_rtt_signal_measurement_information_t *signal_measurement_information;
+  lpp_nr_multi_rtt_target_device_error_cause_pr *target_device_error_cause;
+} lpp_nr_multi_rtt_provide_location_information_t;
+
+/// ProvideLocationInformation
+typedef struct lpp_provide_location_information_s {
+  lpp_header_t header;
+  lpp_common_ies_provide_location_information_t *common;
+  lpp_nr_dl_tdoa_provide_location_information_t *nr_dl_tdoa;
+  lpp_nr_multi_rtt_provide_location_information_t *nr_multi_rtt;
+} lpp_provide_location_information_t;
 
 #endif /* LPP_MESSAGES_TYPES_H_ */

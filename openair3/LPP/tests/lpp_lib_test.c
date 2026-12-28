@@ -381,11 +381,162 @@ static void test_lpp_request_location_information(void)
   printf("%s() successful\n", __func__);
 }
 
+/** @brief Test LPP Provide Location Information enc/dec; decoding must fail on a truncated message */
+static void test_lpp_provide_location_information(void)
+{
+  const lpp_header_t header = {.initiator = LPP_INITIATOR_TARGET_DEVICE, .transaction_number = 5, .end_transaction = true};
+  for (int cause = LPP_NR_DL_TDOA_ERROR_UNDEFINED; cause <= LPP_NR_DL_TDOA_ERROR_LOCATION_CALCULATION_ASSISTANCE_DATA_MISSING;
+       cause++) {
+    // the causes of the methods have the same number of values, up to the last one of the NR Multi-RTT
+    lpp_location_failure_cause_pr failure_cause =
+        cause % (LPP_LOCATION_FAILURE_CAUSE_PERIODIC_LOCATION_MEASUREMENTS_NOT_AVAILABLE + 1);
+    lpp_nr_dl_tdoa_target_device_error_cause_pr tdoa_cause = cause;
+    lpp_nr_multi_rtt_target_device_error_cause_pr rtt_cause = cause;
+    lpp_common_ies_provide_location_information_t common = {.location_error = &failure_cause};
+    lpp_nr_dl_tdoa_provide_location_information_t tdoa = {.target_device_error_cause = &tdoa_cause};
+    lpp_nr_multi_rtt_provide_location_information_t rtt = {.target_device_error_cause = &rtt_cause};
+    lpp_common_ies_provide_location_information_t common_empty = {0};
+    lpp_nr_dl_tdoa_provide_location_information_t tdoa_empty = {0};
+    lpp_nr_multi_rtt_provide_location_information_t rtt_empty = {0};
+    // DL-TDOA measurements: the minimum and all the optional elements, with the maximum of the values
+    lpp_nr_dl_tdoa_signal_measurement_information_t meas_min = {
+        .dl_prs_reference_info = {.dl_prs_id = 0},
+        .nr_dl_tdoa_meas_list_length = 1,
+        .nr_dl_tdoa_meas_list =
+            &(lpp_nr_dl_tdoa_meas_element_t){.dl_prs_id = 1, .nr_time_stamp = {.nr_slot_scs = LPP_NR_SLOT_PR_SCS15}}};
+    lpp_ncgi_t ncgi_2_digits = {.plmn = {.mcc = 1, .mnc = 1, .mnc_digit_length = 2}, .nr_cell_identity = 0xe0001};
+    lpp_ncgi_t ncgi_3_digits = {.plmn = {.mcc = 999, .mnc = 7, .mnc_digit_length = 3}, .nr_cell_identity = 0xfffffffffULL};
+    lpp_nr_dl_tdoa_meas_element_t elements[] = {
+        {.dl_prs_id = 255,
+         .nr_phys_cell_id = &(uint16_t){1007},
+         .nr_cell_global_id = &ncgi_2_digits,
+         .nr_arfcn = &(uint32_t){3279165},
+         .nr_dl_prs_resource_id = &(uint8_t){63},
+         .nr_dl_prs_resource_set_id = &(uint8_t){7},
+         .nr_time_stamp = {.dl_prs_id = 255,
+                           .nr_phys_cell_id = &(uint16_t){1007},
+                           .nr_cell_global_id = &ncgi_3_digits,
+                           .nr_arfcn = &(uint32_t){3279165},
+                           .nr_sfn = 1023,
+                           .nr_slot_scs = LPP_NR_SLOT_PR_SCS120,
+                           .nr_slot = 79},
+         .nr_rstd = {.k = 5, .value = 61565},
+         .nr_additional_path_list_length = 2,
+         .nr_additional_path_list =
+             (lpp_nr_additional_path_t[]){
+                 {.nr_relative_time_difference = {.k = 5, .value = 511},
+                  .nr_path_quality = &(lpp_nr_timing_quality_t){.value = 31, .resolution = LPP_NR_TIMING_QUALITY_RESOLUTION_M30}},
+                 {.nr_relative_time_difference = {.k = 0, .value = 16351}}},
+         .nr_timing_quality = {.value = 31, .resolution = LPP_NR_TIMING_QUALITY_RESOLUTION_M30},
+         .nr_dl_prs_rsrp_result = &(uint8_t){126}},
+        {.dl_prs_id = 0,
+         .nr_time_stamp = {.nr_slot_scs = LPP_NR_SLOT_PR_SCS30, .nr_slot = 19},
+         .nr_rstd = {.k = 0, .value = 1970049},
+         .nr_timing_quality = {.value = 0, .resolution = LPP_NR_TIMING_QUALITY_RESOLUTION_MDOT1}},
+    };
+    lpp_nr_dl_tdoa_signal_measurement_information_t meas_all = {
+        .dl_prs_reference_info = {.dl_prs_id = 255,
+                                  .nr_dl_prs_resource_id_list_length = 2,
+                                  .nr_dl_prs_resource_id_list = (uint8_t[]){0, 63},
+                                  .nr_dl_prs_resource_set_id = &(uint8_t){7}},
+        .nr_dl_tdoa_meas_list_length = sizeofArray(elements),
+        .nr_dl_tdoa_meas_list = elements};
+    lpp_nr_dl_tdoa_provide_location_information_t tdoa_meas_min = {.signal_measurement_information = &meas_min};
+    lpp_nr_dl_tdoa_provide_location_information_t tdoa_meas_all = {.signal_measurement_information = &meas_all,
+                                                                   .target_device_error_cause = &tdoa_cause};
+    // Multi-RTT measurements: the minimum and all the optional elements, with the maximum of the values
+    lpp_nr_multi_rtt_signal_measurement_information_t rtt_meas_min = {
+        .nr_multi_rtt_meas_list_length = 1,
+        .nr_multi_rtt_meas_list =
+            &(lpp_nr_multi_rtt_meas_element_t){.dl_prs_id = 1, .nr_time_stamp = {.nr_slot_scs = LPP_NR_SLOT_PR_SCS15}}};
+    lpp_nr_multi_rtt_meas_element_t rtt_elements[] = {
+        {.dl_prs_id = 255,
+         .nr_phys_cell_id = &(uint16_t){1007},
+         .nr_cell_global_id = &ncgi_3_digits,
+         .nr_arfcn = &(uint32_t){3279165},
+         .nr_dl_prs_resource_id = &(uint8_t){63},
+         .nr_dl_prs_resource_set_id = &(uint8_t){7},
+         .nr_ue_rx_tx_time_diff = {.k = 5, .value = 61565},
+         .nr_additional_path_list_length = 1,
+         .nr_additional_path_list = (lpp_nr_additional_path_t[]){{.nr_relative_time_difference = {.k = 3, .value = 2044}}},
+         .nr_time_stamp = {.dl_prs_id = 255,
+                           .nr_phys_cell_id = &(uint16_t){0},
+                           .nr_cell_global_id = &ncgi_2_digits,
+                           .nr_arfcn = &(uint32_t){0},
+                           .nr_sfn = 1023,
+                           .nr_slot_scs = LPP_NR_SLOT_PR_SCS60,
+                           .nr_slot = 39},
+         .nr_timing_quality = {.value = 31, .resolution = LPP_NR_TIMING_QUALITY_RESOLUTION_M10},
+         .nr_dl_prs_rsrp_result = &(uint8_t){126}},
+        {.dl_prs_id = 0,
+         .nr_time_stamp = {.nr_slot_scs = LPP_NR_SLOT_PR_SCS120, .nr_slot = 79},
+         .nr_ue_rx_tx_time_diff = {.k = 0, .value = 1970049},
+         .nr_timing_quality = {.value = 0, .resolution = LPP_NR_TIMING_QUALITY_RESOLUTION_MDOT1}},
+    };
+    lpp_nr_multi_rtt_signal_measurement_information_t rtt_meas_all = {
+        .nr_multi_rtt_meas_list_length = sizeofArray(rtt_elements),
+        .nr_multi_rtt_meas_list = rtt_elements,
+        .nr_nta_offset = &(lpp_nr_nta_offset_pr){LPP_NR_NTA_OFFSET_NTA4}};
+    lpp_nr_multi_rtt_provide_location_information_t rtt_with_meas_min = {.signal_measurement_information = &rtt_meas_min};
+    lpp_nr_multi_rtt_provide_location_information_t rtt_with_meas_all = {.signal_measurement_information = &rtt_meas_all,
+                                                                         .target_device_error_cause = &rtt_cause};
+    const lpp_provide_location_information_t variants[] = {
+        {.header = header},
+        {.header = header, .common = &common},
+        {.header = header, .nr_dl_tdoa = &tdoa},
+        {.header = header, .nr_multi_rtt = &rtt},
+        // with DL-TDOA measurements
+        {.header = header, .nr_dl_tdoa = &tdoa_meas_min},
+        {.header = header, .nr_dl_tdoa = &tdoa_meas_all, .nr_multi_rtt = &rtt},
+        // with Multi-RTT measurements
+        {.header = header, .nr_multi_rtt = &rtt_with_meas_min},
+        {.header = header, .nr_dl_tdoa = &tdoa_meas_all, .nr_multi_rtt = &rtt_with_meas_all},
+        // without errors
+        {.header = header, .common = &common_empty, .nr_dl_tdoa = &tdoa_empty, .nr_multi_rtt = &rtt_empty},
+        {.header = {.initiator = LPP_INITIATOR_LOCATION_SERVER,
+                    .transaction_number = 255,
+                    .sequence_number = &(uint8_t){255},
+                    .ack_indicator = &(uint8_t){7}},
+         .common = &common,
+         .nr_dl_tdoa = &tdoa,
+         .nr_multi_rtt = &rtt},
+    };
+    for (size_t i = 0; i < sizeofArray(variants); i++) {
+      const lpp_provide_location_information_t *orig = &variants[i];
+      LPP_LPP_Message_t enc_pdu = encode_lpp_provide_location_information(orig);
+      uint8_t *buf = NULL;
+      uint32_t len = 0;
+      AssertFatal(lpp_ue_encode_pdu(&enc_pdu, &buf, &len) == 0, "lpp_ue_encode_pdu() failed\n");
+
+      LPP_LPP_Message_t pdu = {0};
+      lpp_provide_location_information_t dec = {0};
+      AssertFatal(lpp_ue_decode_pdu(&pdu, buf, len) == 0, "lpp_ue_decode_pdu() failed\n");
+      AssertFatal(decode_lpp_provide_location_information(&dec, &pdu) == 0, "decode_lpp_provide_location_information() failed\n");
+      ASN_STRUCT_FREE_CONTENTS_ONLY(asn_DEF_LPP_LPP_Message, &pdu);
+      // a common IEs without location error is not encoded
+      lpp_provide_location_information_t expected = *orig;
+      if (expected.common && !expected.common->location_error)
+        expected.common = NULL;
+      AssertFatal(eq_lpp_provide_location_information(&expected, &dec),
+                  "test_lpp_provide_location_information() failed: original and decoded messages do not match\n");
+      free_lpp_provide_location_information(&dec);
+
+      // the same message cut short is rejected
+      LPP_LPP_Message_t truncated = {0};
+      AssertFatal(lpp_ue_decode_pdu(&truncated, buf, 3) < 0, "lpp_ue_decode_pdu() accepted a truncated message\n");
+      ASN_STRUCT_FREE_CONTENTS_ONLY(asn_DEF_LPP_LPP_Message, &truncated);
+      free(buf);
+    }
+  }
+  printf("%s() successful\n", __func__);
+}
+
 int main(void)
 {
   logInit();
   test_lpp_request_capabilities();
   test_lpp_provide_capabilities();
   test_lpp_request_location_information();
+  test_lpp_provide_location_information();
   return 0;
 }
