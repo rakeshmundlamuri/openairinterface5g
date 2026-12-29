@@ -26,6 +26,9 @@
 typedef struct lpp_ue_info_s {
   lpp_nr_dl_tdoa_provide_capabilities_t *dl_tdoa;
   lpp_nr_multi_rtt_provide_capabilities_t *multi_rtt;
+  // UE timing measurements
+  lpp_nr_dl_tdoa_signal_measurement_information_t *dl_tdoa_measurements;
+  lpp_nr_multi_rtt_signal_measurement_information_t *multi_rtt_measurements;
   uint8_t sequence_number;
   byte_array_t response;
 } lpp_ue_info_t;

@@ -2317,6 +2317,8 @@ static void handle_lpp(nr_ue_nas_t *nas, uint8_t *pdu_buffer, uint32_t msg_lengt
   lpp_nr_dl_tdoa_provide_capabilities_t dl_tdoa = {0};
   lpp_nr_multi_rtt_provide_capabilities_t multi_rtt = {0};
   lpp_ue_info_t info = {.sequence_number = nas->lpp_sequence_number};
+  info.dl_tdoa_measurements = nas->lpp_dl_tdoa_measurements;
+  info.multi_rtt_measurements = nas->lpp_multi_rtt_measurements;
   if (nas->lpp_config.dl_tdoa.offered) {
     dl_tdoa = get_lpp_nr_dl_tdoa_capabilities(&nas->lpp_config.dl_tdoa, nas->nr_band);
     info.dl_tdoa = &dl_tdoa;

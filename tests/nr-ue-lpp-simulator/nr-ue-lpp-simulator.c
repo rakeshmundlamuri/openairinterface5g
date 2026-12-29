@@ -109,6 +109,60 @@ static paramdef_t lpp_sim_params[] = {
      0},
 };
 
+static lpp_ncgi_t meas_ncgi[2];
+static uint16_t meas_pci[2];
+static uint32_t meas_arfcn = 632628;
+static uint8_t meas_resource_id = 0;
+static uint8_t meas_resource_set_id = 0;
+static lpp_nr_dl_tdoa_meas_element_t tdoa_elements[2];
+static lpp_nr_dl_tdoa_signal_measurement_information_t tdoa_measurements;
+static lpp_nr_multi_rtt_meas_element_t rtt_elements[2];
+static lpp_nr_multi_rtt_signal_measurement_information_t rtt_measurements;
+
+/// Synthetic measurements of two TRPs, for the DL-TDOA and the Multi-RTT methods
+static void set_lpp_measurements(nr_ue_nas_t *nas)
+{
+  const plmn_id_t plmn = {.mcc = mcc, .mnc = mnc, .mnc_digit_length = mnc_len};
+  for (int i = 0; i < 2; i++) {
+    meas_ncgi[i] = (lpp_ncgi_t){.plmn = plmn, .nr_cell_identity = 0xe0000 + i};
+    meas_pci[i] = i;
+    const lpp_nr_time_stamp_t time_stamp = {.dl_prs_id = i + 1,
+                                            .nr_phys_cell_id = &meas_pci[i],
+                                            .nr_cell_global_id = &meas_ncgi[i],
+                                            .nr_arfcn = &meas_arfcn,
+                                            .nr_sfn = 10,
+                                            .nr_slot_scs = LPP_NR_SLOT_PR_SCS30,
+                                            .nr_slot = 4};
+    const lpp_nr_timing_quality_t quality = {.value = 5, .resolution = LPP_NR_TIMING_QUALITY_RESOLUTION_M1};
+    tdoa_elements[i] = (lpp_nr_dl_tdoa_meas_element_t){.dl_prs_id = i + 1,
+                                                       .nr_phys_cell_id = &meas_pci[i],
+                                                       .nr_cell_global_id = &meas_ncgi[i],
+                                                       .nr_arfcn = &meas_arfcn,
+                                                       .nr_dl_prs_resource_id = &meas_resource_id,
+                                                       .nr_dl_prs_resource_set_id = &meas_resource_set_id,
+                                                       .nr_time_stamp = time_stamp,
+                                                       .nr_rstd = {.k = 2, .value = 1000 + 100 * i},
+                                                       .nr_timing_quality = quality};
+    rtt_elements[i] = (lpp_nr_multi_rtt_meas_element_t){.dl_prs_id = i + 1,
+                                                        .nr_phys_cell_id = &meas_pci[i],
+                                                        .nr_cell_global_id = &meas_ncgi[i],
+                                                        .nr_arfcn = &meas_arfcn,
+                                                        .nr_dl_prs_resource_id = &meas_resource_id,
+                                                        .nr_dl_prs_resource_set_id = &meas_resource_set_id,
+                                                        .nr_ue_rx_tx_time_diff = {.k = 2, .value = 2000 + 100 * i},
+                                                        .nr_time_stamp = time_stamp,
+                                                        .nr_timing_quality = quality};
+  }
+  // the reference TRP is the first one
+  tdoa_measurements = (lpp_nr_dl_tdoa_signal_measurement_information_t){.dl_prs_reference_info = {.dl_prs_id = 0},
+                                                                        .nr_dl_tdoa_meas_list_length = 2,
+                                                                        .nr_dl_tdoa_meas_list = tdoa_elements};
+  rtt_measurements = (lpp_nr_multi_rtt_signal_measurement_information_t){.nr_multi_rtt_meas_list_length = 2,
+                                                                         .nr_multi_rtt_meas_list = rtt_elements};
+  nas->lpp_dl_tdoa_measurements = &tdoa_measurements;
+  nas->lpp_multi_rtt_measurements = &rtt_measurements;
+}
+
 // Emulate registration request to register UE in the AMF
 void send_initial_ue_message(instance_t instance)
 {
@@ -130,6 +184,7 @@ void send_initial_ue_message(instance_t instance)
   nr_ue_nas->sn_id = calloc(1, sizeof(plmn_id_t));
   *nr_ue_nas->sn_id = plmn;
   nr_ue_nas->nr_band = nr_band;
+  set_lpp_measurements(nr_ue_nas);
   generateRegistrationRequest(&initialNasMsg, nr_ue_nas, false);
 
   NGAP_NAS_FIRST_REQ(msg_p).nas_pdu.buf = initialNasMsg.nas_data;
@@ -158,6 +213,26 @@ static LPP_LPP_MessageBody__c1_PR get_ul_lpp_message(const as_nas_info_t *nas_ms
   return get_lpp_message_type(pdu);
 }
 
+/// Check that a Provide Location Information has the measurements of the methods it answers
+static void check_provide_location_information(const LPP_LPP_Message_t *pdu)
+{
+  const LPP_ProvideLocationInformation_r9_IEs_t *ies = pdu->lpp_MessageBody->choice.c1->choice.provideLocationInformation
+                                                           ->criticalExtensions.choice.c1->choice.provideLocationInformation_r9;
+  AssertFatal(ies->ext2 != NULL, "the Provide Location Information has no NR method\n");
+  const LPP_NR_DL_TDOA_ProvideLocationInformation_r16_t *tdoa = ies->ext2->nr_DL_TDOA_ProvideLocationInformation_r16;
+  const LPP_NR_Multi_RTT_ProvideLocationInformation_r16_t *rtt = ies->ext2->nr_Multi_RTT_ProvideLocationInformation_r16;
+  AssertFatal(tdoa || rtt, "the Provide Location Information has no NR DL-TDOA nor NR Multi-RTT element\n");
+  if (tdoa) {
+    AssertFatal(tdoa->nr_DL_TDOA_SignalMeasurementInformation_r16 != NULL && tdoa->nr_DL_TDOA_Error_r16 == NULL,
+                "the NR DL-TDOA part has no measurements\n");
+  }
+  if (rtt) {
+    AssertFatal(rtt->nr_Multi_RTT_SignalMeasurementInformation_r16 != NULL && rtt->nr_Multi_RTT_Error_r16 == NULL,
+                "the NR Multi-RTT part has no measurements\n");
+  }
+  LOG_A(NAS, "The Provide Location Information of the UE has measurements\n");
+}
+
 /// names of the LPP messages, indexed by the type of the message body
 static const char *const lpp_message_names[] = {"message",
                                                 "Request Capabilities",
@@ -172,6 +247,7 @@ static const char *const lpp_message_names[] = {"message",
 /// UL LPP messages of the exchange: the tester ends when it has seen all of them
 static const LPP_LPP_MessageBody__c1_PR expected_lpp_messages[] = {
     LPP_LPP_MessageBody__c1_PR_provideCapabilities,
+    LPP_LPP_MessageBody__c1_PR_provideLocationInformation,
 };
 static bool lpp_message_seen[sizeofArray(expected_lpp_messages)];
 
@@ -190,6 +266,8 @@ void send_uplink_nas_to_amf(instance_t instance, as_nas_info_t *nas_msg)
     static bool deregistered = false;
     LPP_LPP_Message_t lpp = {0};
     const LPP_LPP_MessageBody__c1_PR lpp_type = get_ul_lpp_message(nas_msg, &lpp);
+    if (lpp_type == LPP_LPP_MessageBody__c1_PR_provideLocationInformation)
+      check_provide_location_information(&lpp);
     if (lpp_type != LPP_LPP_MessageBody__c1_PR_NOTHING) {
       LOG_A(NAS, "The UE sends an LPP %s in UL NAS Transport\n", lpp_message_names[lpp_type]);
       for (int i = 0; i < sizeofArray(expected_lpp_messages); i++) {

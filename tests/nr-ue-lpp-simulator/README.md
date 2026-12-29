@@ -28,6 +28,7 @@ A test scenario is fixed to these steps:
 2. The tester connects to the AMF (NG Setup), registers the UE and establishes a PDU session.
 3. The user initiates a positioning procedure with an HTTP POST to the LMF.
 4. The LMF sends an LPP Request Capabilities to the UE through the AMF (DL NAS Transport). The UE answers with an LPP Provide Capabilities (UL NAS Transport), which the AMF forwards to the LMF.
+5. The LMF selects a positioning method and sends an LPP Request Location Information. The UE answers with an LPP Provide Location Information with synthetic measurements of two TRPs, for the method requested: DL-TDOA (RSTD) or Multi-RTT (UE Rx-Tx time difference).
 
 The tester deregisters the UE and exits successfully once it has seen all the expected UL LPP messages of the exchange. If the exchange is not complete within `--lpp-timeout-s` seconds, it fails.
 
@@ -60,7 +61,11 @@ When the tester logs that the UE is registered with a PDU session, trigger the p
 
 The tester logs `The UE sends an LPP Provide Capabilities in UL NAS Transport` and `Simulator flow finished successfully!`.
 
+The tester also logs `The UE sends an LPP Provide Location Information in UL NAS Transport` and checks its content: it fails if the method answered has no measurements.
+
 # Limitations
 - The LMF continues the positioning procedure after the messages checked by the tester: its positioning request may end with an error, which does not matter for this tester.
 - The reply is recognised by the container type of the UL NAS Transport, which is only readable with the null NAS ciphering algorithm (EA0).
+- The method of the exchange is the one the UE offers and the LMF selects: the default capabilities of the UE are NR DL-TDOA, so the NR Multi-RTT measurements are only used when the UE offers NR Multi-RTT.
+- The measurements are synthetic and do not come from PRS measurements.
 - The tester is a standalone validation tool and does not represent an integrated end-to-end UE setup.

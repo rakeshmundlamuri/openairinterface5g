@@ -88,6 +88,9 @@ typedef struct {
   lpp_ue_config_t lpp_config;
   /// NR band of the UE
   uint16_t nr_band;
+  /// LPP UE timing measurements
+  lpp_nr_dl_tdoa_signal_measurement_information_t *lpp_dl_tdoa_measurements;
+  lpp_nr_multi_rtt_signal_measurement_information_t *lpp_multi_rtt_measurements;
   /// next LPP sequence number
   uint8_t lpp_sequence_number;
 } nr_ue_nas_t;

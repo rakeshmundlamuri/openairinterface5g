@@ -459,6 +459,14 @@ int lpp_ue_handle_request_location_information(lpp_ue_info_t *info, const LPP_LP
   lpp_nr_multi_rtt_provide_location_information_t rtt = {.target_device_error_cause = &rtt_cause};
   lpp_location_failure_cause_pr failure_cause = LPP_LOCATION_FAILURE_CAUSE_REQUESTED_METHOD_NOT_SUPPORTED;
   lpp_common_ies_provide_location_information_t common = {.location_error = &failure_cause};
+  if (info->dl_tdoa_measurements) {
+    tdoa.signal_measurement_information = info->dl_tdoa_measurements;
+    tdoa.target_device_error_cause = NULL;
+  }
+  if (info->multi_rtt_measurements) {
+    rtt.signal_measurement_information = info->multi_rtt_measurements;
+    rtt.target_device_error_cause = NULL;
+  }
   if (req.nr_dl_tdoa)
     provide.nr_dl_tdoa = &tdoa;
   if (req.nr_multi_rtt)
